@@ -17,7 +17,7 @@
 | — | Παύση (RESUME / RESTART / SETTINGS / MAIN MENU) | Esc / P |
 | — | Hand mode on/off μέσα στο παιχνίδι | H |
 
-**Φωνητικές εντολές** (ρυθμίσεις → 🎤 VOICE CONTROL: ON, σε Chrome/Edge): «ΛΕΪΖΕΡ» / «ΦΩΤΙΑ» / «ΡΙΞΕ» → λέιζερ, «ΑΣΠΙΔΑ» → ασπίδα, «ΑΟΡΑΤΟΣ» / «ΦΑΝΤΑΣΜΑ» → αόρατος.
+**Φωνητικές εντολές στα αγγλικά** (κουμπί 🎤 VOICE κάτω από το HAND MODE, σε Chrome/Edge): "LASER" / "FIRE" → λέιζερ, "SHIELD" → ασπίδα, "GHOST" → αόρατος.
 
 Στο κινητό: joystick αριστερά (όπου ακουμπήσεις) και κουμπιά LASER / SHIELD / GHOST δεξιά.
 

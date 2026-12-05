@@ -523,3 +523,6 @@ body.hide-cam #webcam-box { visibility: hidden; } /* ρύθμιση CAMERA VIEW:
 }
 #voice-status.heard { color: var(--gold); text-shadow: 0 0 14px var(--gold); font-size: 20px; }
 body.cutscene #voice-status { display: none; }
+/* οι φωνητικές εντολές στο πάνελ αριστερά — μόνο όταν είναι ανοιχτό το VOICE */
+.say { display: none; color: var(--gold); text-shadow: 0 0 8px var(--gold); font-size: 11px; letter-spacing: 1px; }
+body.voice-on .say { display: inline; }
