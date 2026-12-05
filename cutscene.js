@@ -273,7 +273,7 @@ export function createCutscene(renderer) {
   return {
     // Ξεκινά την ταινία. Τελειώνει (resolve) στο τέλος ή όταν την προσπεράσεις.
     play() {
-      t = Number(new URLSearchParams(location.search).get("cut")) || 0; // DEBUG-CUT
+      t = 0;
       currentShot = null;
       resetSet();
       playing = true;

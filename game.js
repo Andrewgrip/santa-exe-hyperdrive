@@ -3,8 +3,12 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { hand, startHandTracking, stopHandTracking } from "./hand.js";
-import { head, startHeadTracking, stopHeadTracking } from "./head.js";
+import { hand } from "./hand.js";
+import { head } from "./head.js";
+import { startTracking, isHandModeOn } from "./handmode.js";
+import { createPause } from "./pause.js";
+import { LEVELS, chooseLevel, unlockLevel, tuning } from "./levels.js";
+import { setting } from "./settings.js";
 import { touch, isTouchDevice, setupTouchControls, syncTouchButtons } from "./touch.js";
 import { createBossFight } from "./boss.js";
 import { createMiniBoss, MINI_BOSS_COUNT, MINI_BOSS_SPAWN, MINI_BOSS_POINTS } from "./miniboss.js";
@@ -341,7 +345,7 @@ function readTouch(dt) {
 // =====================================================
 // ΚΑΤΑΣΤΑΣΗ ΠΑΙΧΝΙΔΙΟΥ
 // =====================================================
-let state = "menu"; // "menu" | "playing" | "over"
+let state = "menu"; // "menu" | "playing" | "paused" | "over" | ...
 let speed = MENU_SPEED;
 let score = 0;
 let lives = START_LIVES;
@@ -390,43 +394,9 @@ function updateHud() {
   document.getElementById("lives").textContent = "♥ ".repeat(lives);
 }
 
-// ---------- HAND MODE ON/OFF (το θυμάται ο browser) ----------
-const handStatus = document.getElementById("hand-status");
-const handToggle = document.getElementById("hand-toggle");
-// Στο κινητό ξεκινάει κλειστό (κρατάς το κινητό, δεν έχεις ελεύθερα χέρια)
-let handMode = (localStorage.getItem("handMode") ?? (isTouchDevice ? "off" : "on")) === "on";
-let tracking = null; // όσο είναι ανοιχτή η κάμερα: «υπόσχεση» που τελειώνει όταν φορτώσουν χέρια + πρόσωπο
-
-// Ανοίγει κάμερα, χέρια και πρόσωπο. Τελειώνει όταν είναι ΟΛΑ έτοιμα (ή αν αποτύχει η κάμερα).
-function startTracking() {
-  if (!handMode) return Promise.resolve();
-  if (!tracking) {
-    tracking = startHandTracking(handStatus).then((ok) => {
-      if (ok && tracking) return startHeadTracking(document.getElementById("webcam"));
-    });
-  }
-  return tracking;
-}
-
-function showHandMode() {
-  handToggle.textContent = `HAND MODE: ${handMode ? "ON" : "OFF"}`;
-  handToggle.classList.toggle("off", !handMode);
-  if (!handMode) handStatus.textContent = "HAND MODE: OFF — ΒΕΛΑΚΙΑ / WASD";
-}
-
-handToggle.addEventListener("click", () => {
-  handMode = !handMode;
-  localStorage.setItem("handMode", handMode ? "on" : "off");
-  if (handMode) {
-    startTracking();
-  } else if (tracking) {
-    tracking = null;
-    stopHandTracking(handStatus);
-    stopHeadTracking();
-  }
-  showHandMode();
-});
-showHandMode();
+// ---------- Παύση, ρυθμίσεις και HAND MODE μέσα στο παιχνίδι (pause.js) ----------
+const pause = createPause({ getState: () => state, setState: (newState) => { state = newState; },
+  inBossFight: () => bossFight.hasStarted() || miniBoss.isBusy(), onRestart: () => launch(false), onMainMenu: toMainMenu });
 setupTouchControls({ onShield: goShield, onGhost: goGhost });
 
 // ---------- Ήχος ----------
@@ -453,8 +423,10 @@ let launching = false;
 
 const cutscene = createCutscene(renderer);
 
+let level = 0; // ποιο level παίζεις (levels.js)
+let tune = tuning(0); // ταχύτητα / εμπόδια / ζωή boss για αυτό το level
 // withIntro: μόνο από το κόκκινο κουμπί (όχι στο REBOOT / PLAY AGAIN)
-async function launch(withIntro) {
+async function launch(withIntro, nextLevel = level) {
   if (launching) return;
   launching = true;
   unlockAudio();
@@ -465,8 +437,10 @@ async function launch(withIntro) {
     document.body.classList.add("cutscene");
     await cutscene.play(); // η ταινιούλα της αρχής (cutscene.js)
     document.body.classList.remove("cutscene");
+    nextLevel = await chooseLevel(); // μετά το κουμπί και την εισαγωγή: διαλέγεις level
   }
-  if (handMode) {
+  level = nextLevel;
+  if (isHandModeOn()) {
     loading.classList.remove("hidden");
     await cameraReady;
     loading.classList.add("hidden");
@@ -475,16 +449,25 @@ async function launch(withIntro) {
   startGame();
 }
 
-function startGame() {
+// Καθαρίζει εμπόδια, χιονόμπαλες και boss
+function clearField() {
   objects.forEach((o) => scene.remove(o.mesh));
   objects = [];
   snowballs.forEach((b) => scene.remove(b));
   snowballs = [];
   bossFight.reset();
   miniBoss.reset();
-  miniBossIndex = 0;
   abilities.reset();
+  setLaserSound(false);
+}
+
+function startGame() {
+  clearField();
+  miniBossIndex = 0;
+  tune = tuning(level);
+  document.getElementById("level").textContent = level + 1;
   enterWorld(0);
+  showBanner(`LEVEL ${level + 1} — ${LEVELS[level].name}`);
   powerups.reset();
   combo.reset();
   setTunnelStage(1);
@@ -492,11 +475,12 @@ function startGame() {
   playTime = 0;
   timeScale = 1;
   victory.classList.add("hidden");
-  speed = START_SPEED;
+  speed = START_SPEED * tune.speed;
   score = 0;
   lives = START_LIVES;
   target.set(0, 0);
   state = "playing";
+  pause.hide();
   menu.classList.add("hidden");
   gameOver.classList.add("hidden");
   hud.classList.remove("hidden");
@@ -511,10 +495,23 @@ function winGame() {
   setMusic("menu");
   play("victory");
   score += WIN_BONUS;
+  unlockLevel(level + 1);
+  document.getElementById("next-level-button").classList.toggle("hidden", level + 1 >= LEVELS.length);
   document.getElementById("victory-score").textContent = Math.floor(score);
   hud.classList.add("hidden");
   victory.classList.remove("hidden");
   flashScreen("boot");
+}
+
+// Από την παύση πίσω στην αρχική οθόνη
+function toMainMenu() {
+  clearField();
+  state = "menu";
+  speed = MENU_SPEED;
+  pause.hide();
+  hud.classList.add("hidden");
+  menu.classList.remove("hidden");
+  setMusic("menu");
 }
 
 function endGame() {
@@ -535,6 +532,7 @@ function endGame() {
 document.getElementById("start-button").addEventListener("click", () => launch(true));
 document.getElementById("restart-button").addEventListener("click", () => launch(false));
 document.getElementById("victory-button").addEventListener("click", () => launch(false));
+document.getElementById("next-level-button").addEventListener("click", () => launch(false, level + 1));
 
 // =====================================================
 // ΣΥΓΚΡΟΥΣΕΙΣ
@@ -666,7 +664,7 @@ function updateObjects(dt) {
   spawnTimer -= dt;
   if (spawnTimer <= 0 && !bossFight.isBusy()) {
     spawnObject();
-    spawnTimer = (SPAWN_GAP / speed) * (miniBoss.isBusy() ? MINI_BOSS_SPAWN : 1); // πιο γρήγορα = πιο πυκνά
+    spawnTimer = (SPAWN_GAP * tune.gap / speed) * (miniBoss.isBusy() ? MINI_BOSS_SPAWN : 1); // πιο γρήγορα = πιο πυκνά
   }
 }
 
@@ -681,7 +679,8 @@ function readControls(dt) {
     return wantsLaserByKeyOrTouch;
   }
   // δεξί χέρι οδηγεί
-  if (hand.steering) target.set(hand.x * PLAYER_LIMIT, hand.y * PLAYER_LIMIT);
+  const reach = PLAYER_LIMIT * setting("sensitivity");
+  if (hand.steering) target.set(hand.x * reach, hand.y * reach).clampLength(0, PLAYER_LIMIT);
   // αριστερό χέρι: ✊ γροθιά → ασπίδα, ✊✊ δύο γροθιές → αόρατος (μία φορά κάθε φορά)
   const changed = hand.action !== lastAction;
   if (changed && hand.action === "shield") goShield();
@@ -708,13 +707,13 @@ function updateCamera(dt) {
   // η κάμερα ακολουθεί λίγο το έλκηθρο
   camera.position.x += (player.position.x * 0.5 - camera.position.x) * dt * 3;
   camera.position.y += (2 + player.position.y * 0.5 - camera.position.y) * dt * 3;
-  if (shake > 0) {
+  if (shake > 0 && dt > 0) {
     shake -= dt;
     camera.position.x += (Math.random() - 0.5) * shake * 2;
     camera.position.y += (Math.random() - 0.5) * shake * 2;
   }
   // όσο πιο γρήγορα, τόσο πιο «ανοιχτή» η κάμερα (αίσθηση ταχύτητας)
-  camera.fov = Math.min(MAX_FOV, baseFov() + ((speed - START_SPEED) / (MAX_SPEED - START_SPEED)) * 25);
+  camera.fov = Math.min(MAX_FOV, baseFov() + Math.max(0, (speed - START_SPEED * tune.speed) / ((MAX_SPEED - START_SPEED) * tune.speed)) * 25);
   camera.updateProjectionMatrix();
   // γυρίζεις το κεφάλι → γυρίζει και η κάμερα
   camera.lookAt(
@@ -733,15 +732,15 @@ function loop() {
     requestAnimationFrame(loop);
     return;
   }
-  const dt = realDt * timeScale;
+  const dt = state === "paused" ? 0 : realDt * timeScale; // στην παύση όλα σταματάνε
   const time = clock.elapsedTime;
 
   if (state === "playing") {
-    speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);
+    speed = Math.min(speed + SPEED_GAIN * tune.speed * dt, MAX_SPEED * tune.speed);
     score += speed * dt;
     if (!miniBoss.isBusy()) playTime += dt; // όσο παλεύεις μικρό boss, ο κόσμος δεν αλλάζει
     if (miniBossIndex < MINI_BOSS_COUNT && playTime > MINI_BOSS_AT[miniBossIndex]) {
-      miniBoss.start(miniBossIndex);
+      miniBoss.start(miniBossIndex, tune.boss);
       miniBossIndex += 1;
       setMusic("boss");
       play("boss");
@@ -755,7 +754,7 @@ function loop() {
     }
     if (playTime > BOSS_AT_SECONDS && !bossFight.hasStarted()) {
       applyWorld(WORLDS[0], worldParts); // ο boss ζει στο CYBER GRID
-      bossFight.start();
+      bossFight.start(tune.boss);
       setMusic("boss");
       play("boss");
     }

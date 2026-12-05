@@ -378,7 +378,11 @@ body.glitch canvas { animation: crash 0.25s steps(3) infinite; }
 }
 #hud:not(.hidden) ~ #mute-toggle { top: 70px; left: auto; right: 24px; opacity: 0.6; }
 #hand-toggle.off { color: var(--red); border-color: var(--red); box-shadow: 0 0 20px var(--red); }
-#hud:not(.hidden) ~ #hand-toggle { display: none; } /* μόνο στις οθόνες, όχι την ώρα που παίζεις */
+/* όσο παίζεις: μικρό κουμπί κάτω από τον ήχο (H) */
+#hud:not(.hidden) ~ #hand-toggle { top: 116px; font-size: 11px; padding: 6px 12px; opacity: 0.6; }
+#pause-button { display: none; position: fixed; top: 70px; right: 84px; z-index: 5; font-size: 16px; padding: 8px 14px; opacity: 0.6; }
+#hud:not(.hidden) ~ #pause-button { display: block; }
+body.hide-cam #webcam-box { visibility: hidden; } /* ρύθμιση CAMERA VIEW: HIDE (η κάμερα δουλεύει κανονικά) */
 
 #hand-status {
   position: fixed;
@@ -476,3 +480,26 @@ body.glitch canvas { animation: crash 0.25s steps(3) infinite; }
 @keyframes blink {
   to { opacity: 0.2; }
 }
+
+/* ---------- Μενού: levels, παύση, ρυθμίσεις ---------- */
+#level-select, #pause, #settings { z-index: 8; background: rgba(2, 0, 8, 0.82); }
+#settings { z-index: 9; }
+.menu-list { display: flex; flex-direction: column; gap: 14px; margin: 32px 0; min-width: min(460px, 88vw); }
+.menu-list .text-button, .level-button, .setting-row { font-size: clamp(14px, 2.2vw, 20px); padding: 14px 24px; }
+.buttons { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+.text-button.small { margin-top: 28px; font-size: 14px; padding: 10px 24px; }
+.hint.small { font-size: 12px; animation: none; color: var(--cyan); opacity: 0.7; }
+.level-button, .setting-row {
+  font-family: inherit;
+  letter-spacing: 4px;
+  background: rgba(255, 0, 170, 0.08);
+  color: white;
+  border: 2px solid var(--magenta);
+  box-shadow: 0 0 16px rgba(255, 0, 170, 0.5);
+  cursor: pointer;
+  transition: transform 0.1s, background 0.1s;
+}
+.level-button:hover:not(:disabled), .setting-row:hover { background: rgba(255, 0, 170, 0.25); transform: translateX(6px); }
+.level-button:disabled { opacity: 0.35; border-color: #555; box-shadow: none; cursor: not-allowed; }
+.setting-row { display: flex; justify-content: space-between; gap: 24px; border-color: var(--cyan); box-shadow: 0 0 16px rgba(0, 229, 255, 0.4); background: rgba(0, 229, 255, 0.06); }
+.setting-row b { color: var(--gold); }

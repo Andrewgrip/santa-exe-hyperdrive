@@ -27,6 +27,8 @@ let musicBus = null;
 let sfxBus = null;
 let noiseBuffer = null;
 let mode = "off";
+let musicLevel = 1; // από τις ρυθμίσεις (0 = σιωπή, 1 = κανονικά)
+let sfxLevel = 1;
 let step = 0;
 let nextStepTime = 0;
 let muted = localStorage.getItem("muted") === "yes";
@@ -42,8 +44,8 @@ export function unlockAudio() {
   master = ctx.createGain();
   master.gain.value = muted ? 0 : 1;
   master.connect(ctx.destination);
-  musicBus = gainNode(MUSIC_VOLUME, master);
-  sfxBus = gainNode(SFX_VOLUME, master);
+  musicBus = gainNode(MUSIC_VOLUME * musicLevel, master);
+  sfxBus = gainNode(SFX_VOLUME * sfxLevel, master);
   noiseBuffer = makeNoise();
   setInterval(scheduleMusic, 25);
 }
@@ -62,6 +64,15 @@ export function toggleMute() {
 }
 
 export const isMuted = () => muted;
+
+// Ένταση μουσικής και εφέ από το μενού ρυθμίσεων
+export function setVolumes(music, sfx) {
+  musicLevel = music;
+  sfxLevel = sfx;
+  if (!ctx) return;
+  musicBus.gain.setTargetAtTime(MUSIC_VOLUME * music, ctx.currentTime, 0.05);
+  sfxBus.gain.setTargetAtTime(SFX_VOLUME * sfx, ctx.currentTime, 0.05);
+}
 
 // ---------- Βοηθητικά ----------
 function gainNode(value, destination) {

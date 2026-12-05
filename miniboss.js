@@ -69,23 +69,25 @@ export function createMiniBoss({ scene, explode, shootAt, onDefeat, ui }) {
   let parts = null;
   let phase = "off"; // off | enter | fight | dying
   let hp = 0;
+  let maxHp = 1;
   let time = 0;
   let shotTimer = 0;
   let flashTimer = 0;
   let dyingTimer = 0;
 
   function updateBar() {
-    ui.bar.style.transform = `scaleX(${Math.max(hp, 0) / kind.hp})`;
+    ui.bar.style.transform = `scaleX(${Math.max(hp, 0) / maxHp})`;
   }
 
-  function start(index) {
+  function start(index, hpScale = 1) {
     kind = MINI_BOSSES[index];
     if (parts) scene.remove(parts.mesh);
     parts = kind.make();
     parts.mesh.position.set(0, 0, MINI_ENTRY_Z);
     scene.add(parts.mesh);
     phase = "enter";
-    hp = kind.hp;
+    maxHp = kind.hp * hpScale;
+    hp = maxHp;
     shotTimer = 1.5;
     ui.name.textContent = kind.name;
     ui.stage.textContent = "MINI BOSS";

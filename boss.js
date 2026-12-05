@@ -91,6 +91,7 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
 
   let phase = "off";   // off | enter | fight | dying | dead
   let stage = 1;
+  let maxHp = BOSS_HP; // μεγαλύτερο στα δύσκολα levels
   let hp = BOSS_HP;
   let time = 0;
   let flashTimer = 0;
@@ -103,14 +104,15 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
   const home = new THREE.Vector3(0, 0, BOSS_Z);
 
   function updateBar() {
-    ui.bar.style.transform = `scaleX(${Math.max(hp, 0) / BOSS_HP})`;
+    ui.bar.style.transform = `scaleX(${Math.max(hp, 0) / maxHp})`;
     ui.stage.textContent = stage === 3 ? "RAGE MODE" : `PHASE ${stage}`;
   }
 
-  function start() {
+  function start(hpScale = 1) {
     phase = "enter";
     stage = 1;
-    hp = BOSS_HP;
+    maxHp = BOSS_HP * hpScale;
+    hp = maxHp;
     action = null;
     pauseTimer = 1;
     boss.position.set(0, 0, BOSS_ENTRY_Z);
@@ -230,8 +232,8 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
     hp -= amount;
     flashTimer = 0.06;
     updateBar();
-    if (hp <= BOSS_HP * 0.33) setStage(3);
-    else if (hp <= BOSS_HP * 0.66) setStage(2);
+    if (hp <= maxHp * 0.33) setStage(3);
+    else if (hp <= maxHp * 0.66) setStage(2);
     if (hp <= 0) die();
   }
 
