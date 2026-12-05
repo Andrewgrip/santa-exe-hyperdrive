@@ -212,15 +212,16 @@ kbd {
 #touch-ghost { border-color: #b388ff; box-shadow: 0 0 15px #b388ff; }
 #touch-shield { border-color: #00e676; box-shadow: 0 0 15px #00e676; }
 
-/* Σε κινητό ο πίνακας δυνάμεων περισσεύει: τα κουμπιά δείχνουν τα ίδια */
-@media (pointer: coarse) {
-  #abilities { display: none; }
-  #hud { font-size: 14px; padding: 12px 16px; letter-spacing: 1px; }
-  #boss-hud { top: 44px; }
+/* Σε κινητό (body.touch, το βάζει το touch.js) ο πίνακας δυνάμεων περισσεύει: τα κουμπιά δείχνουν τα ίδια */
+body.touch #abilities { display: none; }
+body.touch #hud { font-size: 14px; padding: 12px 16px; letter-spacing: 1px; }
+body.touch #boss-hud { top: 44px; }
+body.touch #hand-status { left: 16px; right: auto; bottom: 12px; font-size: 10px; letter-spacing: 1px; }
+body.touch #webcam-box { width: 160px; height: 120px; top: 80px; bottom: auto; right: 16px; }
+/* Στενή οθόνη (όρθιο κινητό): μικρότερα γράμματα στους τίτλους */
+@media (max-width: 600px) {
   .title { letter-spacing: 3px; }
   .subtitle { font-size: 16px; letter-spacing: 8px; }
-  #hand-status { left: 16px; right: auto; bottom: 12px; font-size: 10px; letter-spacing: 1px; }
-  #webcam-box { width: 160px; height: 120px; top: 80px; bottom: auto; right: 16px; }
 }
 
 #loading {

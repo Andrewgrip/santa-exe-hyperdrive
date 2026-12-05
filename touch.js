@@ -5,17 +5,27 @@
 // =====================================================
 const JOYSTICK_RADIUS = 60; // px: πόσο σέρνεις το δάχτυλο για «τέρμα»
 
-// Οθόνη αφής χωρίς ακριβές ποντίκι = κινητό / tablet
+// Κινητό / tablet: η κύρια «συσκευή δείκτη» είναι δάχτυλο.
+// (Αν κάποιος browser δεν το λέει σωστά, τα χειριστήρια εμφανίζονται με το πρώτο άγγιγμα.)
 export const isTouchDevice = matchMedia("(pointer: coarse)").matches;
+
+let touchOn = false;
 
 // x, y από -1 ως 1 (πού σπρώχνει το joystick), laser: κρατάς το κουμπί
 export const touch = { x: 0, y: 0, laser: false };
 
 export function setupTouchControls({ onShield, onGhost }) {
-  if (!isTouchDevice) return;
-  document.getElementById("touch-controls").classList.remove("hidden");
   setupJoystick();
   setupButtons(onShield, onGhost);
+  if (isTouchDevice) showTouchControls();
+  // Για σιγουριά: μόλις κάποιος ακουμπήσει την οθόνη, εμφανίζονται τα χειριστήρια
+  addEventListener("touchstart", showTouchControls, { once: true, passive: true });
+}
+
+function showTouchControls() {
+  touchOn = true;
+  document.body.classList.add("touch");
+  document.getElementById("touch-controls").classList.remove("hidden");
 }
 
 function setupJoystick() {
@@ -74,7 +84,7 @@ function setupButtons(onShield, onGhost) {
 
 // Τα κουμπιά δείχνουν τα ίδια με τον πίνακα δυνάμεων (READY / ON / 5s, ζέστη λέιζερ)
 export function syncTouchButtons() {
-  if (!isTouchDevice) return;
+  if (!touchOn) return;
   document.getElementById("touch-shield-status").textContent = document.getElementById("shield-status").textContent;
   document.getElementById("touch-ghost-status").textContent = document.getElementById("ghost-status").textContent;
   document.getElementById("touch-heat").style.transform = document.getElementById("laser-heat").style.transform;
