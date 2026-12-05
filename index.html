@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <title>SANTA.EXE — Hyperdrive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Το Three.js (η βιβλιοθήκη για 3D) φορτώνεται από το ίντερνετ -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <!-- Πάνω στην 3D σκηνή: σκορ, ζωές, ταχύτητα -->
+  <div id="hud" class="hidden">
+    <div>SCORE <span id="score">0</span></div>
+    <div id="lives"></div>
+    <div><span id="speed">0</span> KM/S</div>
+  </div>
+
+  <!-- Ζωή του boss και μεγάλα μηνύματα -->
+  <div id="boss-hud" class="hidden">
+    <div class="boss-name">KRAMPUS.EXE <span id="boss-stage"></span></div>
+    <div class="boss-track"><div id="boss-bar"></div></div>
+  </div>
+
+  <!-- Οι δυνάμεις σου: ποια χειρονομία κάνει τι -->
+  <div id="abilities">
+    <div class="ability"><span class="icon">🖐️</span> ΔΕΞΙ ΧΕΡΙ: ΟΔΗΓΗΣΗ</div>
+    <div class="ability"><span class="icon">❄️</span> SNOWBALL <kbd>AUTO</kbd></div>
+    <div class="ability" data-action="laser">
+      <span class="icon">✋</span> ΑΡΙΣΤΕΡΟ: LASER <kbd>E</kbd>
+      <div class="meter"><div id="laser-heat"></div></div>
+    </div>
+    <div class="ability" data-action="shield"><span class="icon">✊</span> ΑΡΙΣΤΕΡΟ: SHIELD <kbd>Q</kbd> <span id="shield-status">READY</span></div>
+    <div class="ability" data-action="invisible"><span class="icon">✊✊</span> GHOST <kbd>R</kbd> <span id="ghost-status">READY</span></div>
+  </div>
+  <div id="boss-message" class="hidden"></div>
+
+  <!-- Οθόνη νίκης -->
+  <div id="victory" class="overlay hidden">
+    <h1 class="title long">CHRISTMAS<span>.RESTORED</span></h1>
+    <p class="subtitle">SCORE <span id="victory-score">0</span></p>
+    <button id="victory-button" class="text-button">PLAY AGAIN</button>
+  </div>
+
+  <!-- Η κάμερα με τον σκελετό του χεριού -->
+  <div id="webcam-box" class="hidden">
+    <video id="webcam" playsinline muted></video>
+    <canvas id="webcam-overlay" width="640" height="480"></canvas>
+    <div id="webcam-label"></div>
+  </div>
+  <div id="hand-status"></div>
+
+  <!-- Αρχική οθόνη -->
+  <div id="menu" class="overlay">
+    <h1 class="title">SANTA<span>.EXE</span></h1>
+    <p class="subtitle">HYPERDRIVE</p>
+    <button id="start-button"></button>
+    <p class="hint">SANTA, DON'T PRESS THAT BUTTON!</p>
+  </div>
+
+  <!-- Οθόνη τέλους -->
+  <div id="game-over" class="overlay hidden">
+    <h1 class="title crash">SYSTEM CRASH</h1>
+    <p class="subtitle">SCORE <span id="final-score">0</span></p>
+    <button id="restart-button" class="text-button">REBOOT</button>
+  </div>
+
+  <!-- Κόκκινο/λευκό φλας όταν χτυπάς ή ξεκινάς -->
+  <div id="flash"></div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
