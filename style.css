@@ -503,3 +503,19 @@ body.hide-cam #webcam-box { visibility: hidden; } /* ρύθμιση CAMERA VIEW:
 .level-button:disabled { opacity: 0.35; border-color: #555; box-shadow: none; cursor: not-allowed; }
 .setting-row { display: flex; justify-content: space-between; gap: 24px; border-color: var(--cyan); box-shadow: 0 0 16px rgba(0, 229, 255, 0.4); background: rgba(0, 229, 255, 0.06); }
 .setting-row b { color: var(--gold); }
+
+/* ---------- Φωνητικές εντολές ---------- */
+#voice-status {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 6;
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--cyan);
+  text-shadow: 0 0 8px var(--cyan);
+  pointer-events: none;
+}
+#voice-status.heard { color: var(--gold); text-shadow: 0 0 14px var(--gold); font-size: 20px; }
+body.cutscene #voice-status { display: none; }

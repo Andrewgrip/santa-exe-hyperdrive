@@ -2,7 +2,8 @@
 // ΡΥΘΜΙΣΕΙΣ (μενού ⚙) — τις θυμάται ο browser
 // Κάθε ρύθμιση είναι ένα κουμπί: πατάς και αλλάζει στην επόμενη επιλογή.
 // =====================================================
-import { setVolumes } from "./audio.js";
+import { setVolumes, toggleMute, isMuted } from "./audio.js";
+import { setVoiceEnabled } from "./voice.js";
 
 const VOLUME = [["OFF", 0], ["50%", 0.5], ["100%", 1]];
 const OPTIONS = {
@@ -12,6 +13,7 @@ const OPTIONS = {
   music: { label: "MUSIC", values: VOLUME, start: 2 },
   sfx: { label: "SOUND FX", values: VOLUME, start: 2 },
   camera: { label: "CAMERA VIEW", values: [["SHOW", 1], ["HIDE", 0]], start: 0 },
+  voice: { label: "🎤 VOICE CONTROL", values: [["OFF", 0], ["ON", 1]], start: 0 },
 };
 const STORAGE_KEY = "settings";
 
@@ -41,6 +43,7 @@ export function setting(name) {
 function apply() {
   setVolumes(setting("music"), setting("sfx"));
   document.body.classList.toggle("hide-cam", !setting("camera"));
+  setVoiceEnabled(setting("voice") === 1);
 }
 
 const panel = document.getElementById("settings");
@@ -80,5 +83,17 @@ export function openSettings() {
     };
   });
 }
+
+// ---------- Κουμπί ήχου 🔊 / 🔇 (και πλήκτρο M) ----------
+const muteToggle = document.getElementById("mute-toggle");
+function switchMute() {
+  muteToggle.textContent = toggleMute() ? "🔇" : "🔊";
+}
+muteToggle.textContent = isMuted() ? "🔇" : "🔊";
+muteToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
+  switchMute();
+});
+addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "m") switchMute(); });
 
 apply();

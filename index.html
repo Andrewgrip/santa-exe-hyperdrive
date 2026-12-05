@@ -6,7 +6,7 @@
   <title>SANTA.EXE — Hyperdrive</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 
   <!-- Το Three.js (η βιβλιοθήκη για 3D) φορτώνεται από το ίντερνετ -->
   <!-- Κάθε αρχείο μας φορτώνεται με ?v=… ώστε μετά από αλλαγή ο browser να μην κρατάει παλιά κομμάτια -->
@@ -15,27 +15,28 @@
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-      "./abilities.js": "./abilities.js?v=21",
-      "./audio.js": "./audio.js?v=21",
-      "./boss.js": "./boss.js?v=21",
-      "./cutscene-set.js": "./cutscene-set.js?v=21",
-      "./cutscene.js": "./cutscene.js?v=21",
-      "./effects.js": "./effects.js?v=21",
-      "./hand.js": "./hand.js?v=21",
-      "./handmode.js": "./handmode.js?v=21",
-      "./head.js": "./head.js?v=21",
-      "./levels.js": "./levels.js?v=21",
-      "./miniboss.js": "./miniboss.js?v=21",
-      "./models.js": "./models.js?v=21",
-      "./pause.js": "./pause.js?v=21",
-      "./powerups.js": "./powerups.js?v=21",
-      "./scenery.js": "./scenery.js?v=21",
-      "./settings.js": "./settings.js?v=21",
-      "./shatter.js": "./shatter.js?v=21",
-      "./touch.js": "./touch.js?v=21",
-      "./tracking.js": "./tracking.js?v=21",
-      "./workshop.js": "./workshop.js?v=21",
-      "./worlds.js": "./worlds.js?v=21"
+      "./abilities.js": "./abilities.js?v=22",
+      "./audio.js": "./audio.js?v=22",
+      "./boss.js": "./boss.js?v=22",
+      "./cutscene-set.js": "./cutscene-set.js?v=22",
+      "./cutscene.js": "./cutscene.js?v=22",
+      "./effects.js": "./effects.js?v=22",
+      "./hand.js": "./hand.js?v=22",
+      "./handmode.js": "./handmode.js?v=22",
+      "./head.js": "./head.js?v=22",
+      "./levels.js": "./levels.js?v=22",
+      "./miniboss.js": "./miniboss.js?v=22",
+      "./models.js": "./models.js?v=22",
+      "./pause.js": "./pause.js?v=22",
+      "./powerups.js": "./powerups.js?v=22",
+      "./scenery.js": "./scenery.js?v=22",
+      "./settings.js": "./settings.js?v=22",
+      "./shatter.js": "./shatter.js?v=22",
+      "./touch.js": "./touch.js?v=22",
+      "./tracking.js": "./tracking.js?v=22",
+      "./voice.js": "./voice.js?v=22",
+      "./workshop.js": "./workshop.js?v=22",
+      "./worlds.js": "./worlds.js?v=22"
     }
   }
   </script>
@@ -104,6 +105,7 @@
     <div id="webcam-label"></div>
   </div>
   <div id="hand-status"></div>
+  <div id="voice-status" class="hidden"></div>
   <!-- Εισαγωγή: ποιος μιλάει + τι λέει -->
   <div id="intro" class="hidden">
     <div id="intro-speaker"></div>
@@ -159,6 +161,6 @@
   <!-- Κόκκινο/λευκό φλας όταν χτυπάς ή ξεκινάς -->
   <div id="flash"></div>
 
-  <script type="module" src="game.js?v=21"></script>
+  <script type="module" src="game.js?v=22"></script>
 </body>
 </html>

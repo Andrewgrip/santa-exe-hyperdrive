@@ -21,7 +21,8 @@ import { createEffects } from "./effects.js";
 import { createPowerupStar, createPowerups, createCombo, POWERUP_NAMES } from "./powerups.js";
 import { createCutscene } from "./cutscene.js";
 import { WORLDS, applyWorld, worldIndexAt, glitchCube } from "./worlds.js";
-import { unlockAudio, setMusic, play, setLaserSound, toggleMute, isMuted } from "./audio.js";
+import { unlockAudio, setMusic, play, setLaserSound } from "./audio.js";
+import { setupVoice, voiceLaser } from "./voice.js";
 
 // =====================================================
 // ΡΥΘΜΙΣΕΙΣ — άλλαξέ τες για να αλλάξεις το παιχνίδι
@@ -313,7 +314,6 @@ function updateLaser(dt, wantsLaser) {
 const keys = {};
 addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
-  if (e.key.toLowerCase() === "m") showMute(toggleMute());
   if (state !== "playing") return;
   if (e.key.toLowerCase() === "q") goShield();
   if (e.key.toLowerCase() === "r") goGhost();
@@ -397,18 +397,10 @@ function updateHud() {
 // ---------- Παύση, ρυθμίσεις και HAND MODE μέσα στο παιχνίδι (pause.js) ----------
 const pause = createPause({ getState: () => state, setState: (newState) => { state = newState; },
   inBossFight: () => bossFight.hasStarted() || miniBoss.isBusy(), onRestart: () => launch(false), onMainMenu: toMainMenu });
-setupTouchControls({ onShield: goShield, onGhost: goGhost });
+// κουμπιά αφής και φωνή (voice.js): ✊ ασπίδα και 👻 αόρατος, μόνο όσο παίζεις
+const abilityActions = { onShield: () => state === "playing" && goShield(), onGhost: () => state === "playing" && goGhost() };
+[setupTouchControls, setupVoice].forEach((setup) => setup(abilityActions));
 
-// ---------- Ήχος ----------
-const muteToggle = document.getElementById("mute-toggle");
-function showMute(muted) {
-  muteToggle.textContent = muted ? "🔇" : "🔊";
-}
-showMute(isMuted());
-muteToggle.addEventListener("click", (e) => {
-  e.stopPropagation();
-  showMute(toggleMute());
-});
 // Ο browser αφήνει ήχο μόνο μετά το πρώτο κλικ / άγγιγμα / πλήκτρο
 function firstGesture() {
   unlockAudio();
@@ -672,7 +664,7 @@ function updateObjects(dt) {
 function readControls(dt) {
   updateTracking(); // χέρια και κεφάλι με τη σειρά (δες tracking.js)
   fire(); // οι χιονόμπαλες φεύγουν αυτόματα (το FIRE_COOLDOWN ορίζει τον ρυθμό)
-  const wantsLaserByKeyOrTouch = Boolean(keys["e"]) || touch.laser;
+  const wantsLaserByKeyOrTouch = Boolean(keys["e"]) || touch.laser || voiceLaser(); // E, κουμπί αφής ή «λέιζερ!»
   if (!hand.active) {
     readKeyboard(dt);
     readTouch(dt);
