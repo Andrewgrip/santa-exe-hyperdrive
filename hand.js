@@ -157,9 +157,10 @@ function draw(steerHand, actionHand) {
   label.textContent = `R: ${steerHand ? "DRIVE" : "—"}   L: ${ACTION_LABELS[hand.action]}`;
 }
 
-// Καλείται σε κάθε frame του παιχνιδιού
+// Καλείται σε κάθε frame του παιχνιδιού.
+// Επιστρέφει true αν έτρεξε ανίχνευση (= βαριά δουλειά σε αυτό το frame).
 export function updateHand() {
-  if (!landmarker || video.currentTime === lastVideoTime) return;
+  if (!landmarker || video.currentTime === lastVideoTime) return false;
   lastVideoTime = video.currentTime;
 
   const result = landmarker.detectForVideo(video, performance.now());
@@ -174,6 +175,7 @@ export function updateHand() {
   }
   hand.action = stabilize(readAction(steerHand, actionHand));
   draw(steerHand, actionHand);
+  return true;
 }
 
 // Το MediaPipe μας λέει ποιο χέρι είναι δεξί και ποιο αριστερό.

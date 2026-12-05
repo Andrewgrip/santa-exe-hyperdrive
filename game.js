@@ -622,8 +622,8 @@ function updateObjects(dt) {
 
 // Επιστρέφει αν ο παίκτης θέλει λέιζερ αυτή τη στιγμή
 function readControls(dt) {
-  updateHand();
-  updateHead();
+  // Χέρια και πρόσωπο ΠΟΤΕ στο ίδιο frame: αλλιώς το frame αργεί και το παιχνίδι «κολλάει»
+  if (!updateHand()) updateHead();
   fire(); // οι χιονόμπαλες φεύγουν αυτόματα (το FIRE_COOLDOWN ορίζει τον ρυθμό)
   const wantsLaserByKeyOrTouch = Boolean(keys["e"]) || touch.laser;
   if (!hand.active) {
