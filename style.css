@@ -181,6 +181,17 @@ kbd {
   color: white;
 }
 
+#hand-toggle {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 5;
+  font-size: 14px;
+  padding: 10px 20px;
+}
+#hand-toggle.off { color: var(--red); border-color: var(--red); box-shadow: 0 0 20px var(--red); }
+#hud:not(.hidden) ~ #hand-toggle { display: none; } /* μόνο στις οθόνες, όχι την ώρα που παίζεις */
+
 #hand-status {
   position: fixed;
   right: 24px;

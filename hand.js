@@ -71,6 +71,22 @@ export async function startHandTracking(statusEl) {
   }
 }
 
+// HAND MODE: OFF → σβήνει η κάμερα και το παιχνίδι γυρίζει στο πληκτρολόγιο
+export function stopHandTracking(statusEl) {
+  if (video && video.srcObject) {
+    video.srcObject.getTracks().forEach((track) => track.stop());
+    video.srcObject = null;
+  }
+  if (landmarker) landmarker.close();
+  landmarker = null;
+  lastVideoTime = -1;
+  hand.active = false;
+  hand.steering = false;
+  hand.action = "none";
+  document.getElementById("webcam-box").classList.add("hidden");
+  statusEl.textContent = "HAND MODE: OFF — ΒΕΛΑΚΙΑ / WASD";
+}
+
 function distance3d(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 }

@@ -41,6 +41,15 @@ export async function startHeadTracking(videoEl) {
   }
 }
 
+export function stopHeadTracking() {
+  if (landmarker) landmarker.close();
+  landmarker = null;
+  lastVideoTime = -1;
+  neutral = null;
+  head.x = 0;
+  head.y = 0;
+}
+
 function shape(value) {
   const sign = Math.sign(value);
   const size = Math.max(0, Math.abs(value) - DEAD_ZONE);

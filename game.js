@@ -3,8 +3,8 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { hand, startHandTracking, updateHand } from "./hand.js";
-import { head, startHeadTracking, updateHead } from "./head.js";
+import { hand, startHandTracking, stopHandTracking, updateHand } from "./hand.js";
+import { head, startHeadTracking, stopHeadTracking, updateHead } from "./head.js";
 import { createBossFight } from "./boss.js";
 import { createAbilities } from "./abilities.js";
 import { shatterScreen } from "./shatter.js";
@@ -391,15 +391,42 @@ function updateHud() {
   document.getElementById("lives").textContent = "♥ ".repeat(lives);
 }
 
-let handTrackingStarted = false;
+// ---------- HAND MODE ON/OFF (το θυμάται ο browser) ----------
+const handStatus = document.getElementById("hand-status");
+const handToggle = document.getElementById("hand-toggle");
+let handMode = localStorage.getItem("handMode") !== "off";
+let trackingOn = false;
+
+function startTracking() {
+  if (!handMode || trackingOn) return;
+  trackingOn = true;
+  startHandTracking(handStatus).then((ok) => {
+    if (ok && trackingOn) startHeadTracking(document.getElementById("webcam"));
+  });
+}
+
+function showHandMode() {
+  handToggle.textContent = `HAND MODE: ${handMode ? "ON" : "OFF"}`;
+  handToggle.classList.toggle("off", !handMode);
+  if (!handMode) handStatus.textContent = "HAND MODE: OFF — ΒΕΛΑΚΙΑ / WASD";
+}
+
+handToggle.addEventListener("click", () => {
+  handMode = !handMode;
+  localStorage.setItem("handMode", handMode ? "on" : "off");
+  if (handMode) {
+    startTracking();
+  } else if (trackingOn) {
+    trackingOn = false;
+    stopHandTracking(handStatus);
+    stopHeadTracking();
+  }
+  showHandMode();
+});
+showHandMode();
 
 function startGame() {
-  if (!handTrackingStarted) {
-    handTrackingStarted = true;
-    startHandTracking(document.getElementById("hand-status")).then((ok) => {
-      if (ok) startHeadTracking(document.getElementById("webcam"));
-    });
-  }
+  startTracking();
   objects.forEach((o) => scene.remove(o.mesh));
   objects = [];
   snowballs.forEach((b) => scene.remove(b));
