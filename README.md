@@ -17,7 +17,7 @@
 
 Στο κινητό: joystick αριστερά (όπου ακουμπήσεις) και κουμπιά LASER / SHIELD / GHOST δεξιά.
 
-**Τι έχει μέσα:** εισαγωγή-ιστορία, 3 κόσμοι (CYBER GRID, ICE CAVE, CANDY CORE), boss KRAMPUS.EXE με 3 φάσεις,
+**Τι έχει μέσα:** 3D ταινιούλα στην αρχή (ο Βασίλης πατάει το κουμπί!), 3 κόσμοι (CYBER GRID, ICE CAVE, CANDY CORE), boss KRAMPUS.EXE με 3 φάσεις,
 χρυσά αστέρια με power-ups (TRIPLE SHOT, RAPID FIRE, MAGNET, +1 ΖΩΗ), combo έως x5,
 και synthwave μουσική που τη φτιάχνει ο ίδιος ο κώδικας (Web Audio — κανένα αρχείο ήχου).
 

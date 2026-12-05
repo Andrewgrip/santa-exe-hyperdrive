@@ -185,7 +185,7 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
         if (!action.fired) {
           action.fired = true;
           const playerLane = action.horizontal ? playerPos.y + 0.8 : playerPos.x;
-          if (Math.abs(playerLane - action.lane) < SWEEP_HALF_WIDTH) hurtPlayer();
+          if (Math.abs(playerLane - action.lane) < SWEEP_HALF_WIDTH) { hurtPlayer(); if (!action) return; } // η τελευταία ζωή μηδενίζει τον boss
         }
       }
       if (action.timer <= 0) beam.visible = false;
@@ -199,6 +199,7 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
       if (!action.hit && boss.position.distanceTo(playerPos) < BOSS_RADIUS) {
         action.hit = true;
         hurtPlayer();
+        if (!action) return;
       }
     }
 

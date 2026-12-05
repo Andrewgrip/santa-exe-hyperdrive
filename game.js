@@ -12,7 +12,7 @@ import { shatterScreen } from "./shatter.js";
 import { createSleigh, createGift } from "./models.js";
 import { createEffects } from "./effects.js";
 import { createPowerupStar, createPowerups, createCombo, POWERUP_NAMES } from "./powerups.js";
-import { playIntro } from "./intro.js";
+import { createCutscene } from "./cutscene.js";
 import { WORLDS, applyWorld, worldIndexAt, glitchCube } from "./worlds.js";
 import { unlockAudio, setMusic, play, setLaserSound, toggleMute, isMuted } from "./audio.js";
 
@@ -432,8 +432,7 @@ addEventListener("keydown", firstGesture, { once: true });
 const loading = document.getElementById("loading");
 let launching = false;
 
-const WARP_EXTRA_SPEED = 250;
-const WARP_EXTRA_BLOOM = 1.5;
+const cutscene = createCutscene(renderer);
 
 // withIntro: μόνο από το κόκκινο κουμπί (όχι στο REBOOT / PLAY AGAIN)
 async function launch(withIntro) {
@@ -445,14 +444,7 @@ async function launch(withIntro) {
   if (withIntro) {
     menu.classList.add("hidden");
     document.body.classList.add("cutscene");
-    setMusic("off");
-    await playIntro({
-      onWarp: (progress) => {
-        speed = MENU_SPEED + progress * progress * WARP_EXTRA_SPEED;
-        bloom.strength = 0.7 + progress * WARP_EXTRA_BLOOM;
-        shake = progress * 0.3;
-      },
-    });
+    await cutscene.play(); // η ταινιούλα της αρχής (cutscene.js)
     document.body.classList.remove("cutscene");
   }
   if (handMode) {
@@ -718,6 +710,11 @@ const clock = new THREE.Clock();
 
 function loop() {
   const realDt = Math.min(clock.getDelta(), 0.05);
+  if (cutscene.isPlaying()) {
+    cutscene.frame(realDt); // όσο παίζει η ταινία, το παιχνίδι περιμένει
+    requestAnimationFrame(loop);
+    return;
+  }
   const dt = realDt * timeScale;
   const time = clock.elapsedTime;
 
@@ -772,6 +769,7 @@ addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
+  cutscene.resize();
 });
 
 loop();
