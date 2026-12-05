@@ -8,6 +8,7 @@
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const LANG = "en-US";
 const LASER_TIME = 1500; // χιλιοστά του δευτερολέπτου που κρατάει το λέιζερ με μία εντολή
+const MIC_BOOST = 3;     // πόσο δυναμώνει τη φωνή σου πριν την ακούσει (για να μη χρειάζεται να φωνάζεις)
 const ALTERNATIVES = 5;  // ο browser δίνει 5 «μαντεψιές» για το τι είπες — κοιτάμε όλες
 // Και λέξεις που μοιάζουν, γιατί έτσι τις «ακούει» καμιά φορά ο browser
 const COMMANDS = [
@@ -18,6 +19,7 @@ const COMMANDS = [
 
 const status = document.getElementById("voice-status");
 let recognition = null;
+let mic = null; // { context, stream, track }: το μικρόφωνο περνάει από «ενισχυτή» (Web Audio)
 let enabled = false;
 let laserUntil = 0;
 let handlers = { onShield: () => {}, onGhost: () => {} };
@@ -111,11 +113,47 @@ async function preferOnDevice(r) {
   }
 }
 
+// Μικρόφωνο → ενισχυτής ×3 → αναγνώριση. Με καθάρισμα θορύβου και ηχούς (η μουσική του παιχνιδιού).
+async function openBoostedMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    const context = new AudioContext();
+    const boost = context.createGain();
+    boost.gain.value = MIC_BOOST;
+    const output = context.createMediaStreamDestination();
+    context.createMediaStreamSource(stream).connect(boost).connect(output);
+    return { context, stream, track: output.stream.getAudioTracks()[0] };
+  } catch {
+    return null; // χωρίς ενίσχυση — ο browser ακούει μόνος του το μικρόφωνο
+  }
+}
+
+function closeMic() {
+  if (!mic) return;
+  mic.stream.getTracks().forEach((track) => track.stop());
+  mic.context.close();
+  mic = null;
+}
+
+// ο ήχος του browser ξεκινάει μόνο μετά από κλικ / πλήκτρο
+const wakeMic = () => mic?.context.resume();
+addEventListener("pointerdown", wakeMic);
+addEventListener("keydown", wakeMic);
+
 function listen() {
   try {
-    recognition.start();
-  } catch {
-    // ήδη ακούει — εντάξει
+    // Νέοι Chrome: ακούει το ενισχυμένο μικρόφωνο. Παλιοί: αγνοούν το track και ακούνε κανονικά.
+    if (mic?.context.state === "running") recognition.start(mic.track);
+    else recognition.start();
+  } catch (error) {
+    if (error.name === "InvalidStateError") return; // ήδη ακούει — εντάξει
+    try {
+      recognition.start(); // δεν δέχτηκε το ενισχυμένο μικρόφωνο → κανονικά
+    } catch {
+      // ήδη ακούει
+    }
   }
 }
 
@@ -126,6 +164,7 @@ export async function setVoiceEnabled(on) {
   if (!on) {
     status.classList.add("hidden");
     if (recognition) recognition.abort();
+    closeMic(); // κλείνει το μικρόφωνο εντελώς
     return;
   }
   if (!Recognition) {
@@ -133,11 +172,15 @@ export async function setVoiceEnabled(on) {
     showStatus("🎤 VOICE: ΔΕΝ ΥΠΑΡΧΕΙ ΣΕ ΑΥΤΟΝ ΤΟΝ BROWSER (ΔΟΚΙΜΑΣΕ CHROME)");
     return;
   }
+  showStatus("🎤 VOICE: ...");
   if (!recognition) {
     recognition = createRecognition();
-    showStatus("🎤 VOICE: ...");
     await preferOnDevice(recognition);
-    if (!enabled) return;
+  }
+  mic = mic ?? (await openBoostedMic());
+  if (!enabled) {
+    closeMic();
+    return;
   }
   fired = new Map();
   listen();
