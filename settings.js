@@ -40,10 +40,22 @@ export function setting(name) {
   return OPTIONS[name].values[chosen[name]][1];
 }
 
+const voiceToggle = document.getElementById("voice-toggle");
+
 function apply() {
   setVolumes(setting("music"), setting("sfx"));
   document.body.classList.toggle("hide-cam", !setting("camera"));
-  setVoiceEnabled(setting("voice") === 1);
+  const voiceOn = setting("voice") === 1;
+  setVoiceEnabled(voiceOn);
+  voiceToggle.textContent = `🎤 VOICE: ${voiceOn ? "ON" : "OFF"}`;
+  voiceToggle.classList.toggle("off", !voiceOn);
+}
+
+// Αλλάζει μια ρύθμιση στην επόμενη επιλογή και τη θυμάται
+function cycle(name) {
+  chosen[name] = (chosen[name] + 1) % OPTIONS[name].values.length;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(chosen));
+  apply();
 }
 
 const panel = document.getElementById("settings");
@@ -60,9 +72,7 @@ function render() {
       value.textContent = option.values[chosen[name]][0];
       button.append(label, value);
       button.addEventListener("click", () => {
-        chosen[name] = (chosen[name] + 1) % option.values.length;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(chosen));
-        apply();
+        cycle(name);
         render();
       });
       return button;
@@ -95,5 +105,12 @@ muteToggle.addEventListener("click", (e) => {
   switchMute();
 });
 addEventListener("keydown", (e) => { if (e.key.toLowerCase() === "m") switchMute(); });
+
+// Κουμπί 🎤 VOICE κάτω από το HAND MODE (ίδιο με τη ρύθμιση VOICE CONTROL)
+voiceToggle.addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  cycle("voice");
+  if (isSettingsOpen()) render();
+});
 
 apply();

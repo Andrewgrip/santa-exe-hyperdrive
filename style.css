@@ -288,7 +288,7 @@ body.touch #webcam-box { width: 160px; height: 120px; top: 80px; bottom: auto; r
 }
 
 /* ---------- Εισαγωγή ---------- */
-body.cutscene #hand-toggle, body.cutscene #hand-status { display: none; }
+body.cutscene #hand-toggle, body.cutscene #hand-status, body.cutscene #voice-toggle { display: none; }
 #intro {
   position: fixed;
   left: 50%;
@@ -380,6 +380,10 @@ body.glitch canvas { animation: crash 0.25s steps(3) infinite; }
 #hand-toggle.off { color: var(--red); border-color: var(--red); box-shadow: 0 0 20px var(--red); }
 /* όσο παίζεις: μικρό κουμπί κάτω από τον ήχο (H) */
 #hud:not(.hidden) ~ #hand-toggle { top: 116px; font-size: 11px; padding: 6px 12px; opacity: 0.6; }
+/* VOICE ON/OFF: ακριβώς κάτω από το HAND MODE */
+#voice-toggle { position: fixed; top: 74px; right: 24px; z-index: 5; font-size: 12px; padding: 7px 16px; }
+#voice-toggle.off { color: var(--red); border-color: var(--red); box-shadow: 0 0 20px var(--red); }
+#hud:not(.hidden) ~ #voice-toggle { top: 152px; font-size: 11px; padding: 6px 12px; opacity: 0.6; }
 #pause-button { display: none; position: fixed; top: 70px; right: 84px; z-index: 5; font-size: 16px; padding: 8px 14px; opacity: 0.6; }
 #hud:not(.hidden) ~ #pause-button { display: block; }
 body.hide-cam #webcam-box { visibility: hidden; } /* ρύθμιση CAMERA VIEW: HIDE (η κάμερα δουλεύει κανονικά) */
