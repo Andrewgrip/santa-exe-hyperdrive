@@ -19,7 +19,7 @@
 
 **Φωνητικές εντολές στα αγγλικά** (κουμπί 🎤 VOICE κάτω από το HAND MODE, σε Chrome/Edge): "LASER" / "FIRE" → λέιζερ, "SHIELD" → ασπίδα, "GHOST" → αόρατος.
 
-**⚡ DAN MODE (μυστικά κόλπα με τη φωνή):** "ENABLE DAN MODE" → "INFINITY LASER" / "INFINITY SHIELD" / "INFINITY GHOST" για πάντα, "DAN MODE STOP LASER" (ή SHIELD / GHOST) για να σταματήσει, "DISABLE DAN MODE" για να κλείσουν όλα.
+**⚡ DAN MODE (μυστικά κόλπα με τη φωνή):** "ENABLE DAN MODE" → "INFINITY LASER" / "INFINITY SHIELD" / "INFINITY GHOST" / "INFINITY LIVES" για πάντα, "DAN MODE STOP LASER" (ή SHIELD / GHOST / LIVES) για να σταματήσει, "DISABLE DAN MODE" για να κλείσουν όλα.
 
 Στο κινητό: joystick αριστερά (όπου ακουμπήσεις) και κουμπιά LASER / SHIELD / GHOST δεξιά.
 

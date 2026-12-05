@@ -1,7 +1,7 @@
 // =====================================================
 // ⚡ DAN MODE — μυστικά κόλπα (cheats) με τη φωνή
 //   "ENABLE DAN MODE"         → ανοίγει τα κόλπα
-//   "INFINITY LASER"          → λέιζερ για πάντα (και "INFINITY SHIELD", "INFINITY GHOST")
+//   "INFINITY LASER"          → λέιζερ για πάντα (και "INFINITY SHIELD", "INFINITY GHOST", "INFINITY LIVES")
 //   "DAN MODE STOP LASER"     → σταματάει το άπειρο λέιζερ (ή SHIELD / GHOST)
 //   "DISABLE DAN MODE"        → κλείνουν όλα τα κόλπα
 // =====================================================
@@ -11,7 +11,9 @@ const TURN_ON = new RegExp(`\\b(?:enable|enter|activate|start|turn on)\\s+${DAN}
 const TURN_OFF = new RegExp(`\\b(?:disable|exit|turn off|end|quit)\\s+${DAN}`);
 // "infinity laser" ή "stop laser" — αν πεις πολλά μαζί, μετράει το τελευταίο
 const POWER_CHEAT = /\b(infinit(?:y|e|ely)|stop)\s+([a-z']+)/g;
-export const DAN_PHRASES = ["enable dan mode", "disable dan mode", "infinity laser", "infinity shield", "infinity ghost", "stop laser", "stop shield", "stop ghost"];
+export const DAN_PHRASES = ["enable dan mode", "disable dan mode", "infinity laser", "infinity shield", "infinity ghost", "infinity lives", "stop laser", "stop shield", "stop ghost", "stop lives"];
+// ζωές: δεν είναι φωνητική εντολή, υπάρχει μόνο στο DAN MODE
+const LIVES_WORDS = ["lives", "life", "lifes", "live", "lies"];
 
 // commands: οι εντολές της φωνής (για να ξέρει ότι "lazer" = laser)
 // onInfinite(action, on): ανοίγει / κλείνει μια άπειρη δύναμη · say(text): μήνυμα στην οθόνη
@@ -19,7 +21,8 @@ export function createDanMode({ commands, onInfinite, say }) {
   let active = false;
   const forever = new Set();
 
-  const actionOf = (word) => commands.find((command) => command.words.includes(word))?.action;
+  const actionOf = (word) =>
+    LIVES_WORDS.includes(word) ? "lives" : commands.find((command) => command.words.includes(word))?.action;
 
   function setForever(action, on) {
     if (forever.has(action) === on) return; // ήδη έτσι — ο browser μπορεί να στείλει την ίδια φράση πολλές φορές

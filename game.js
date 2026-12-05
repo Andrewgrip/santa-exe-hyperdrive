@@ -349,6 +349,7 @@ let state = "menu"; // "menu" | "playing" | "paused" | "over" | ...
 let speed = MENU_SPEED;
 let score = 0;
 let lives = START_LIVES;
+let infiniteLives = false; // ⚡ DAN MODE: "infinity lives"
 let spawnTimer = 0;
 let shake = 0;
 let playTime = 0; // δευτερόλεπτα από την αρχή του γύρου
@@ -391,7 +392,7 @@ function flashScreen(type) {
 function updateHud() {
   document.getElementById("score").textContent = Math.floor(score);
   document.getElementById("speed").textContent = Math.floor(speed * 10);
-  document.getElementById("lives").textContent = "♥ ".repeat(lives);
+  document.getElementById("lives").textContent = infiniteLives ? "♥ ∞" : "♥ ".repeat(lives);
 }
 
 // ---------- Παύση, ρυθμίσεις και HAND MODE μέσα στο παιχνίδι (pause.js) ----------
@@ -399,7 +400,7 @@ const pause = createPause({ getState: () => state, setState: (newState) => { sta
   inBossFight: () => bossFight.hasStarted() || miniBoss.isBusy(), onRestart: () => launch(false), onMainMenu: toMainMenu });
 // κουμπιά αφής και φωνή (voice.js): ✊ ασπίδα και 👻 αόρατος, μόνο όσο παίζεις
 const abilityActions = { onShield: () => state === "playing" && goShield(), onGhost: () => state === "playing" && goGhost(),
-  onInfinite: (name, on) => abilities.setInfinite(name, on) }; // ⚡ DAN MODE (danmode.js)
+  onInfinite: (name, on) => { if (name === "lives") infiniteLives = on; else abilities.setInfinite(name, on); } }; // ⚡ DAN MODE (danmode.js)
 [setupTouchControls, setupVoice].forEach((setup) => setup(abilityActions));
 
 // Ο browser αφήνει ήχο μόνο μετά το πρώτο κλικ / άγγιγμα / πλήκτρο
@@ -548,7 +549,7 @@ function hurtPlayer() {
     play("smash");
     return;
   }
-  lives -= 1;
+  if (!infiniteLives) lives -= 1;
   combo.reset();
   play("hit");
   shake = 0.5;
