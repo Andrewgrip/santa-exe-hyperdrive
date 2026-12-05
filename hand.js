@@ -50,23 +50,27 @@ export async function startHandTracking(statusEl) {
     label = document.getElementById("webcam-label");
     ctx = overlay.getContext("2d");
 
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    // facingMode "user" = μπροστινή κάμερα στο κινητό
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } });
     video.srcObject = stream;
     await video.play();
 
     const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-    landmarker = await HandLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+    const options = (delegate) => ({
+      baseOptions: { modelAssetPath: MODEL_URL, delegate },
       runningMode: "VIDEO",
       numHands: 2,
     });
+    // Πρώτα με την κάρτα γραφικών (γρήγορο). Αν δεν γίνεται (π.χ. σε κάποια κινητά), με τον επεξεργαστή.
+    landmarker = await HandLandmarker.createFromOptions(vision, options("GPU"))
+      .catch(() => HandLandmarker.createFromOptions(vision, options("CPU")));
 
     document.getElementById("webcam-box").classList.remove("hidden");
     statusEl.textContent = "HAND LINK: ONLINE";
     return true;
   } catch (err) {
     console.error("Hand tracking failed:", err);
-    statusEl.textContent = "HAND LINK: OFFLINE — ΠΟΝΤΙΚΙ / ΒΕΛΑΚΙΑ";
+    statusEl.textContent = `HAND LINK: OFFLINE (${err.name || "ERROR"})`;
     return false;
   }
 }

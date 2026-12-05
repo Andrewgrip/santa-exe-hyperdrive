@@ -2,6 +2,7 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>SANTA.EXE — Hyperdrive</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
@@ -45,6 +46,17 @@
   </div>
   <div id="boss-message" class="hidden"></div>
 
+  <!-- Χειριστήρια αφής: εμφανίζονται μόνο σε κινητό/tablet και μόνο όσο παίζεις -->
+  <div id="touch-controls" class="hidden">
+    <div id="touch-pad"></div>
+    <div id="joystick" class="hidden"><div id="joystick-knob"></div></div>
+    <div id="touch-buttons">
+      <button id="touch-laser" class="touch-button">✋<span>LASER</span><div class="meter"><div id="touch-heat"></div></div></button>
+      <button id="touch-shield" class="touch-button">✊<span>SHIELD</span><small id="touch-shield-status">READY</small></button>
+      <button id="touch-ghost" class="touch-button">👻<span>GHOST</span><small id="touch-ghost-status">READY</small></button>
+    </div>
+  </div>
+
   <!-- Οθόνη νίκης -->
   <div id="victory" class="overlay hidden">
     <h1 class="title long">CHRISTMAS<span>.RESTORED</span></h1>
@@ -59,6 +71,7 @@
     <div id="webcam-label"></div>
   </div>
   <div id="hand-status"></div>
+  <div id="loading" class="hidden">ΣΥΝΔΕΣΗ ΚΑΜΕΡΑΣ...</div>
   <!-- Κουμπί: παίζεις με τα χέρια (κάμερα) ή με το πληκτρολόγιο -->
   <button id="hand-toggle" class="text-button"></button>
 

@@ -31,11 +31,14 @@ export async function startHeadTracking(videoEl) {
   try {
     video = videoEl;
     const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-    landmarker = await FaceLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+    const options = (delegate) => ({
+      baseOptions: { modelAssetPath: MODEL_URL, delegate },
       runningMode: "VIDEO",
       numFaces: 1,
     });
+    // GPU αν γίνεται, αλλιώς επεξεργαστής (π.χ. σε κάποια κινητά)
+    landmarker = await FaceLandmarker.createFromOptions(vision, options("GPU"))
+      .catch(() => FaceLandmarker.createFromOptions(vision, options("CPU")));
   } catch (err) {
     console.error("Head tracking failed:", err);
   }

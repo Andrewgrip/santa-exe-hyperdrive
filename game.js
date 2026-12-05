@@ -5,6 +5,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { hand, startHandTracking, stopHandTracking, updateHand } from "./hand.js";
 import { head, startHeadTracking, stopHeadTracking, updateHead } from "./head.js";
+import { touch, isTouchDevice, setupTouchControls, syncTouchButtons } from "./touch.js";
 import { createBossFight } from "./boss.js";
 import { createAbilities } from "./abilities.js";
 import { shatterScreen } from "./shatter.js";
@@ -29,6 +30,7 @@ const STAR_COUNT = 600;
 const SNOWBALL_SPEED = 140;  // πόσο γρήγορα φεύγουν οι χιονόμπαλες
 const HEAD_LOOK_X = 18;      // πόσο πλάγια κοιτάει η κάμερα με το κεφάλι
 const HEAD_LOOK_Y = 10;
+const TOUCH_STEER_SPEED = 12; // πόσο γρήγορα κινεί το έλκηθρο το joystick στο κινητό
 const FIRE_COOLDOWN = 0.3;   // δευτερόλεπτα ανάμεσα σε δύο (αυτόματες) βολές
 const GLITCH_POINTS = 200;   // πόντοι όταν καταστρέφεις glitch
 const PLAYER_RESPONSE = 16;  // πόσο κοφτά ακολουθεί το έλκηθρο (μεγαλύτερο = πιο γρήγορα)
@@ -54,6 +56,16 @@ scene.background = new THREE.Color(0x020008);
 scene.fog = new THREE.Fog(0x020008, 20, 150); // τα μακρινά αντικείμενα σβήνουν στο σκοτάδι
 
 const BASE_FOV = 70;
+const NARROWEST_VIEW = 0.7; // σε όρθιο κινητό, η κάμερα «ανοίγει» σαν να ήταν τουλάχιστον τόσο φαρδιά
+const MAX_FOV = 115;
+
+// Όρθιο κινητό = στενή οθόνη → μεγαλύτερη γωνία, για να φαίνονται τα πλάγια του τούνελ
+function baseFov() {
+  const aspect = innerWidth / innerHeight;
+  if (aspect >= NARROWEST_VIEW) return BASE_FOV;
+  const halfAngle = THREE.MathUtils.degToRad(BASE_FOV / 2);
+  return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * NARROWEST_VIEW / aspect));
+}
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.1, 400);
 camera.position.set(0, 2, 9);
 
@@ -362,6 +374,13 @@ function readKeyboard(dt) {
   if (target.length() > PLAYER_LIMIT) target.setLength(PLAYER_LIMIT);
 }
 
+// Joystick στο κινητό: σπρώχνει το έλκηθρο προς τα εκεί που δείχνει
+function readTouch(dt) {
+  target.x += touch.x * TOUCH_STEER_SPEED * dt;
+  target.y += touch.y * TOUCH_STEER_SPEED * dt;
+  if (target.length() > PLAYER_LIMIT) target.setLength(PLAYER_LIMIT);
+}
+
 // =====================================================
 // ΚΑΤΑΣΤΑΣΗ ΠΑΙΧΝΙΔΙΟΥ
 // =====================================================
@@ -394,15 +413,19 @@ function updateHud() {
 // ---------- HAND MODE ON/OFF (το θυμάται ο browser) ----------
 const handStatus = document.getElementById("hand-status");
 const handToggle = document.getElementById("hand-toggle");
-let handMode = localStorage.getItem("handMode") !== "off";
-let trackingOn = false;
+// Στο κινητό ξεκινάει κλειστό (κρατάς το κινητό, δεν έχεις ελεύθερα χέρια)
+let handMode = (localStorage.getItem("handMode") ?? (isTouchDevice ? "off" : "on")) === "on";
+let tracking = null; // όσο είναι ανοιχτή η κάμερα: «υπόσχεση» που τελειώνει όταν φορτώσουν χέρια + πρόσωπο
 
+// Ανοίγει κάμερα, χέρια και πρόσωπο. Τελειώνει όταν είναι ΟΛΑ έτοιμα (ή αν αποτύχει η κάμερα).
 function startTracking() {
-  if (!handMode || trackingOn) return;
-  trackingOn = true;
-  startHandTracking(handStatus).then((ok) => {
-    if (ok && trackingOn) startHeadTracking(document.getElementById("webcam"));
-  });
+  if (!handMode) return Promise.resolve();
+  if (!tracking) {
+    tracking = startHandTracking(handStatus).then((ok) => {
+      if (ok && tracking) return startHeadTracking(document.getElementById("webcam"));
+    });
+  }
+  return tracking;
 }
 
 function showHandMode() {
@@ -416,17 +439,33 @@ handToggle.addEventListener("click", () => {
   localStorage.setItem("handMode", handMode ? "on" : "off");
   if (handMode) {
     startTracking();
-  } else if (trackingOn) {
-    trackingOn = false;
+  } else if (tracking) {
+    tracking = null;
     stopHandTracking(handStatus);
     stopHeadTracking();
   }
   showHandMode();
 });
 showHandMode();
+setupTouchControls({ onShield: () => abilities.tryShield(), onGhost: goGhost });
+
+// Πρώτα ετοιμάζεται η κάμερα, ΜΕΤΑ ξεκινάει το παιχνίδι — για να μη χάσεις ζωές όσο φορτώνει
+const loading = document.getElementById("loading");
+let launching = false;
+
+async function launch() {
+  if (launching) return;
+  launching = true;
+  if (handMode) {
+    loading.classList.remove("hidden");
+    await startTracking();
+    loading.classList.add("hidden");
+  }
+  launching = false;
+  startGame();
+}
 
 function startGame() {
-  startTracking();
   objects.forEach((o) => scene.remove(o.mesh));
   objects = [];
   snowballs.forEach((b) => scene.remove(b));
@@ -470,12 +509,9 @@ function endGame() {
   gameOver.classList.remove("hidden");
 }
 
-document.getElementById("start-button").addEventListener("click", startGame);
-document.getElementById("restart-button").addEventListener("click", () => {
-  player.visible = true;
-  startGame();
-});
-document.getElementById("victory-button").addEventListener("click", startGame);
+document.getElementById("start-button").addEventListener("click", launch);
+document.getElementById("restart-button").addEventListener("click", launch);
+document.getElementById("victory-button").addEventListener("click", launch);
 
 // =====================================================
 // ΣΥΓΚΡΟΥΣΕΙΣ
@@ -589,9 +625,11 @@ function readControls(dt) {
   updateHand();
   updateHead();
   fire(); // οι χιονόμπαλες φεύγουν αυτόματα (το FIRE_COOLDOWN ορίζει τον ρυθμό)
+  const wantsLaserByKeyOrTouch = Boolean(keys["e"]) || touch.laser;
   if (!hand.active) {
     readKeyboard(dt);
-    return Boolean(keys["e"]);
+    readTouch(dt);
+    return wantsLaserByKeyOrTouch;
   }
   // δεξί χέρι οδηγεί
   if (hand.steering) target.set(hand.x * PLAYER_LIMIT, hand.y * PLAYER_LIMIT);
@@ -603,7 +641,7 @@ function readControls(dt) {
   document.querySelectorAll(".ability").forEach((el) => {
     el.classList.toggle("active", el.dataset.action === hand.action);
   });
-  return hand.action === "laser" || Boolean(keys["e"]); // ✋ ανοιχτή παλάμη → λέιζερ
+  return hand.action === "laser" || wantsLaserByKeyOrTouch; // ✋ ανοιχτή παλάμη → λέιζερ
 }
 
 function updatePlayer(dt) {
@@ -627,7 +665,7 @@ function updateCamera(dt) {
     camera.position.y += (Math.random() - 0.5) * shake * 2;
   }
   // όσο πιο γρήγορα, τόσο πιο «ανοιχτή» η κάμερα (αίσθηση ταχύτητας)
-  camera.fov = BASE_FOV + ((speed - START_SPEED) / (MAX_SPEED - START_SPEED)) * 25;
+  camera.fov = Math.min(MAX_FOV, baseFov() + ((speed - START_SPEED) / (MAX_SPEED - START_SPEED)) * 25);
   camera.updateProjectionMatrix();
   // γυρίζεις το κεφάλι → γυρίζει και η κάμερα
   camera.lookAt(
@@ -657,6 +695,7 @@ function loop() {
     updateSnowballs(dt);
     checkCollisions();
     updateHud();
+    syncTouchButtons();
   } else if (state === "finale") {
     bossFight.update(dt, player.position, !abilities.isGhost());
     updateSnowballs(dt);
