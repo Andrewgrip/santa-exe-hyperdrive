@@ -3,13 +3,16 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { hand, startHandTracking, stopHandTracking, updateHand } from "./hand.js";
-import { head, startHeadTracking, stopHeadTracking, updateHead } from "./head.js";
+import { hand, startHandTracking, stopHandTracking } from "./hand.js";
+import { head, startHeadTracking, stopHeadTracking } from "./head.js";
 import { touch, isTouchDevice, setupTouchControls, syncTouchButtons } from "./touch.js";
 import { createBossFight } from "./boss.js";
+import { createMiniBoss, MINI_BOSS_COUNT, MINI_BOSS_SPAWN, MINI_BOSS_POINTS } from "./miniboss.js";
+import { updateTracking } from "./tracking.js";
 import { createAbilities } from "./abilities.js";
 import { shatterScreen } from "./shatter.js";
 import { createSleigh, createGift } from "./models.js";
+import { createSky, createStreaks, createTrail } from "./scenery.js";
 import { createEffects } from "./effects.js";
 import { createPowerupStar, createPowerups, createCombo, POWERUP_NAMES } from "./powerups.js";
 import { createCutscene } from "./cutscene.js";
@@ -38,6 +41,8 @@ const RAPID_FIRE_SCALE = 0.35; // RAPID FIRE: βολή κάθε 0.3 × 0.35 ≈ 
 const TRIPLE_SPREAD = 9;       // TRIPLE SHOT: πόσο ανοίγουν στα πλάγια οι χιονόμπαλες
 const MAGNET_PULL = 4;         // MAGNET: πόσο γρήγορα έρχονται τα δώρα σε σένα
 const STAR_COUNT = 600;
+const TRAIL_SPARKS = 140;
+const TRAIL_SPARKS_PHONE = 60;
 const SNOWBALL_SPEED = 140;  // πόσο γρήγορα φεύγουν οι χιονόμπαλες
 const HEAD_LOOK_X = 18;      // πόσο πλάγια κοιτάει η κάμερα με το κεφάλι
 const HEAD_LOOK_Y = 10;
@@ -46,6 +51,9 @@ const FIRE_COOLDOWN = 0.3;   // δευτερόλεπτα ανάμεσα σε δ�
 const GLITCH_POINTS = 200;   // πόντοι όταν καταστρέφεις glitch
 const PLAYER_RESPONSE = 16;  // πόσο κοφτά ακολουθεί το έλκηθρο (μεγαλύτερο = πιο γρήγορα)
 const BOSS_AT_SECONDS = location.search.includes("boss") ? 3 : 45; // ?boss στο link = κατευθείαν boss
+// μικρά boss στο τέλος του 1ου και του 2ου κόσμου (όχι με ?boss)
+const MINI_BOSS_AT = BOSS_AT_SECONDS > 10 ? [BOSS_AT_SECONDS * 0.3, BOSS_AT_SECONDS * 0.63] : [];
+const SPAWN_GAP = 23;        // μεγαλύτερο = λιγότερα εμπόδια
 const BOSS_SHOT_SPEED = 35;  // ταχύτητα από τις βολές του boss
 const WIN_BONUS = 5000;
 const SLOWMO_SCALE = 0.25;   // πόσο αργά πάει ο χρόνος όταν πεθαίνει ο boss
@@ -119,19 +127,14 @@ for (let i = 0; i < LINE_COUNT; i++) {
   lines.push(line);
 }
 
-// Αστέρια/δεδομένα που περνάνε δίπλα σου σαν ριπές
-const starPositions = new Float32Array(STAR_COUNT * 3);
-for (let i = 0; i < STAR_COUNT; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const r = 2 + Math.random() * (TUNNEL_RADIUS - 2.5);
-  starPositions[i * 3] = Math.cos(angle) * r;
-  starPositions[i * 3 + 1] = Math.sin(angle) * r;
-  starPositions[i * 3 + 2] = -Math.random() * TUNNEL_LENGTH;
-}
-const starGeometry = new THREE.BufferGeometry();
-starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
-const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xaaddff, size: 0.08 }));
-scene.add(stars);
+// Γραμμές ταχύτητας, ουρανός-νεφέλωμα και σπίθες πίσω από το έλκηθρο (scenery.js)
+const stars = createStreaks(STAR_COUNT, TUNNEL_LENGTH, TUNNEL_RADIUS);
+const sky = createSky();
+const trail = createTrail(isTouchDevice ? TRAIL_SPARKS_PHONE : TRAIL_SPARKS);
+scene.add(stars.object, sky.object, trail.object);
+const worldParts = { scene, rings, lines, stars: stars.object, sky, trail };
+const ENGINE_OFFSET = new THREE.Vector3(0, 0.4, 1.5);
+const enginePosition = new THREE.Vector3();
 
 // =====================================================
 // ΤΟ ΕΛΚΗΘΡΟ ΤΟΥ ΒΑΣΙΛΗ
@@ -198,6 +201,18 @@ const abilities = createAbilities({
   },
 });
 
+const bossUi = {
+  hud: document.getElementById("boss-hud"),
+  bar: document.getElementById("boss-bar"),
+  stage: document.getElementById("boss-stage"),
+  say: (text) => {
+    bossMessage.textContent = text;
+    bossMessage.classList.remove("hidden");
+    clearTimeout(messageTimer);
+    messageTimer = setTimeout(() => bossMessage.classList.add("hidden"), 2500);
+  },
+};
+
 const bossFight = createBossFight({
   scene,
   explode,
@@ -205,18 +220,22 @@ const bossFight = createBossFight({
   hurtPlayer: () => hurtPlayer(),
   setTunnelStage,
   onDefeat: () => startFinale(),
-  ui: {
-    hud: document.getElementById("boss-hud"),
-    bar: document.getElementById("boss-bar"),
-    stage: document.getElementById("boss-stage"),
-    say: (text) => {
-      bossMessage.textContent = text;
-      bossMessage.classList.remove("hidden");
-      clearTimeout(messageTimer);
-      messageTimer = setTimeout(() => bossMessage.classList.add("hidden"), 2500);
-    },
-  },
+  ui: bossUi,
 });
+
+const miniBoss = createMiniBoss({
+  scene,
+  explode,
+  shootAt,
+  onDefeat: () => {
+    score += MINI_BOSS_POINTS;
+    play("explosion");
+    flashScreen("boot");
+    setMusic("game");
+  },
+  ui: { ...bossUi, name: document.getElementById("boss-name") },
+});
+let miniBossIndex = 0; // ποιο μικρό boss έρχεται μετά
 
 // =====================================================
 // ΧΙΟΝΟΜΠΑΛΕΣ (γροθιά ή SPACE)
@@ -249,7 +268,7 @@ function updateSnowballs(dt) {
   });
 
   snowballs.forEach((ball) => {
-    const bossPoints = bossFight.hitTest(ball.position);
+    const bossPoints = bossFight.hitTest(ball.position) || miniBoss.hitTest(ball.position);
     if (bossPoints !== 0) {
       score += Math.max(0, bossPoints); // -1 = τη σταμάτησε η ασπίδα του
       ball.userData.used = true;
@@ -273,7 +292,7 @@ function updateLaser(dt, wantsLaser) {
   abilities.update(dt, wantsLaser);
   setLaserSound(abilities.isLaserOn());
   if (!abilities.isLaserOn()) return;
-  score += bossFight.applyLaser(dt, abilities.laserHits);
+  score += bossFight.applyLaser(dt, abilities.laserHits) + miniBoss.applyLaser(dt, abilities.laserHits);
   objects
     .filter((o) => !o.isGift && abilities.laserHits(o.mesh.position, 0.6))
     .forEach((o) => {
@@ -349,7 +368,7 @@ function showBanner(text) {
 
 function enterWorld(index) {
   worldIndex = index;
-  applyWorld(WORLDS[index], { scene, rings, lines, stars });
+  applyWorld(WORLDS[index], worldParts);
   showBanner(`WORLD ${index + 1} — ${WORLDS[index].name}`);
 }
 
@@ -462,6 +481,8 @@ function startGame() {
   snowballs.forEach((b) => scene.remove(b));
   snowballs = [];
   bossFight.reset();
+  miniBoss.reset();
+  miniBossIndex = 0;
   abilities.reset();
   enterWorld(0);
   powerups.reset();
@@ -499,6 +520,7 @@ function winGame() {
 function endGame() {
   state = "over";
   bossFight.reset();
+  miniBoss.reset();
   setLaserSound(false);
   setMusic("menu");
   play("explosion");
@@ -610,13 +632,10 @@ function updateWorld(dt, time) {
     ring.scale.setScalar(1 + Math.sin(time * 4 + i) * 0.02); // «ανασαίνουν»
   });
 
-  const pos = starGeometry.attributes.position;
-  for (let i = 0; i < STAR_COUNT; i++) {
-    let z = pos.getZ(i) + speed * 1.5 * dt;
-    if (z > camera.position.z) z -= TUNNEL_LENGTH;
-    pos.setZ(i, z);
-  }
-  pos.needsUpdate = true;
+  stars.update(dt, speed, camera.position.z);
+  sky.update(time);
+  enginePosition.copy(player.position).add(ENGINE_OFFSET);
+  trail.update(dt, enginePosition, speed, state === "playing" && !abilities.isGhost());
 
   // ο τούνελ γυρίζει αργά — δίνει αίσθηση ζάλης
   scene.rotation.z = Math.sin(time * 0.3) * 0.15;
@@ -647,14 +666,13 @@ function updateObjects(dt) {
   spawnTimer -= dt;
   if (spawnTimer <= 0 && !bossFight.isBusy()) {
     spawnObject();
-    spawnTimer = 18 / speed; // πιο γρήγορα = πιο πυκνά εμπόδια
+    spawnTimer = (SPAWN_GAP / speed) * (miniBoss.isBusy() ? MINI_BOSS_SPAWN : 1); // πιο γρήγορα = πιο πυκνά
   }
 }
 
 // Επιστρέφει αν ο παίκτης θέλει λέιζερ αυτή τη στιγμή
 function readControls(dt) {
-  // Χέρια και πρόσωπο ΠΟΤΕ στο ίδιο frame: αλλιώς το frame αργεί και το παιχνίδι «κολλάει»
-  if (!updateHand()) updateHead();
+  updateTracking(); // χέρια και κεφάλι με τη σειρά (δες tracking.js)
   fire(); // οι χιονόμπαλες φεύγουν αυτόματα (το FIRE_COOLDOWN ορίζει τον ρυθμό)
   const wantsLaserByKeyOrTouch = Boolean(keys["e"]) || touch.laser;
   if (!hand.active) {
@@ -721,7 +739,14 @@ function loop() {
   if (state === "playing") {
     speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);
     score += speed * dt;
-    playTime += dt;
+    if (!miniBoss.isBusy()) playTime += dt; // όσο παλεύεις μικρό boss, ο κόσμος δεν αλλάζει
+    if (miniBossIndex < MINI_BOSS_COUNT && playTime > MINI_BOSS_AT[miniBossIndex]) {
+      miniBoss.start(miniBossIndex);
+      miniBossIndex += 1;
+      setMusic("boss");
+      play("boss");
+    }
+    miniBoss.update(dt, player.position, !abilities.isGhost());
     const nextWorld = worldIndexAt(playTime, BOSS_AT_SECONDS);
     if (nextWorld !== worldIndex && !bossFight.hasStarted()) {
       enterWorld(nextWorld);
@@ -729,7 +754,7 @@ function loop() {
       play("powerup");
     }
     if (playTime > BOSS_AT_SECONDS && !bossFight.hasStarted()) {
-      applyWorld(WORLDS[0], { scene, rings, lines, stars }); // ο boss ζει στο CYBER GRID
+      applyWorld(WORLDS[0], worldParts); // ο boss ζει στο CYBER GRID
       bossFight.start();
       setMusic("boss");
       play("boss");

@@ -1,306 +1,330 @@
 // =====================================================
-// ΤΟ ΣΚΗΝΙΚΟ ΤΗΣ ΕΙΣΑΓΩΓΗΣ: το εργαστήριο του Βασίλη
-// Δωμάτιο, δέντρο, υπολογιστής, το κόκκινο κουμπί, ο Βασίλης και το ξωτικό.
-// Όλα από απλά σχήματα. Οι θέσεις είναι σε «μέτρα» (το πάτωμα είναι στο y = 0).
+// ΤΑ «ΗΘΟΠΟΙΑ» ΤΗΣ ΤΑΙΝΙΑΣ: ο Άγιος Βασίλης στο γραφείο του (όπως στο σκίτσο:
+// άσπρο γραφείο με κόκκινα πόδια, κόκκινο κουμπί, μολυβοθήκη, γράμματα, laptop),
+// ο παράξενος φάκελος, το ψηφιακό «κάτι» και διακοσμητικά κυκλάκια στον αέρα.
+// Το δωμάτιο γύρω τους είναι στο workshop.js. Ο Βασίλης κοιτάει προς +z (προς εμάς).
 // =====================================================
 import * as THREE from "three";
+import { buildWorkshop, standard, glow, box, canvasTexture } from "./workshop.js";
 
-export const BUTTON_POSITION = new THREE.Vector3(1.3, 1.12, 0.7);
-export const SCREEN_POSITION = new THREE.Vector3(0, 2.05, -1.75);
+export const BUTTON_POSITION = new THREE.Vector3(-0.3, 1.12, -1.75);
+export const ENVELOPE_POSITION = new THREE.Vector3(-0.75, 1.07, -1.25);
+export const SANTA_HEAD = new THREE.Vector3(0, 1.75, -2.62);
+const DESK_TOP = 1.0;
+const RED = 0xd32f45;
+const CREAM = 0xfaf3ef;
 
-const standard = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...extra });
-const glow = (color) => new THREE.MeshBasicMaterial({ color });
-
-function box(w, h, d, material, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.position.set(x, y, z);
-  return mesh;
-}
-
-// Ζωγραφίζουμε σε έναν «καμβά» και τον κολλάμε σαν εικόνα σε ένα 3D επίπεδο
-function canvasTexture(width, height, draw) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const redraw = (...args) => {
-    draw(canvas.getContext("2d"), width, height, ...args);
-    texture.needsUpdate = true;
-  };
-  redraw();
-  return { texture, redraw };
-}
-
-// ---------- Δωμάτιο ----------
-function createRoom() {
-  const room = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), standard(0x3e2723));
-  floor.rotation.x = -Math.PI / 2;
-  room.add(floor);
-  room.add(box(14, 6, 0.2, standard(0x1a237e), 0, 3, -3.5));   // πίσω τοίχος
-  room.add(box(0.2, 6, 10, standard(0x151c5c), -6, 3, 1.5));   // αριστερός τοίχος
-
-  // Παράθυρο με νύχτα και φεγγάρι
-  const { texture } = canvasTexture(256, 256, (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#020b2e");
-    sky.addColorStop(1, "#1b3a6b");
-    g.fillStyle = sky;
+// ---------- Η οθόνη του laptop ----------
+// mode: idle (κανονική), noise (χιόνι), warning (η προειδοποίηση), error, chaos
+function drawScreen(g, w, h, mode = "idle") {
+  if (mode === "idle") {
+    g.fillStyle = "#001a0d";
     g.fillRect(0, 0, w, h);
-    g.fillStyle = "#fff8e1";
-    g.beginPath();
-    g.arc(180, 70, 34, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#ffffff";
-    for (let i = 0; i < 60; i++) g.fillRect(Math.random() * w, Math.random() * h * 0.7, 2, 2);
-    g.fillStyle = "#e3f2fd"; // χιονισμένοι λόφοι
-    g.beginPath();
-    g.moveTo(0, h);
-    g.quadraticCurveTo(80, 170, 160, 210);
-    g.quadraticCurveTo(220, 180, w, 200);
-    g.lineTo(w, h);
-    g.fill();
-  });
-  const windowPane = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), new THREE.MeshBasicMaterial({ map: texture }));
-  windowPane.position.set(-3, 3.4, -3.38);
-  room.add(windowPane);
-  const frame = standard(0x5d4037);
-  room.add(box(2.5, 0.15, 0.15, frame, -3, 4.55, -3.33), box(2.5, 0.15, 0.15, frame, -3, 2.25, -3.33));
-  room.add(box(0.15, 2.4, 0.15, frame, -4.2, 3.4, -3.33), box(0.15, 2.4, 0.15, frame, -1.8, 3.4, -3.33));
-  room.add(box(0.08, 2.3, 0.1, frame, -3, 3.4, -3.33), box(2.3, 0.08, 0.1, frame, -3, 3.4, -3.33));
-  return room;
-}
-
-// ---------- Χριστουγεννιάτικο δέντρο με λαμπάκια ----------
-function createTree() {
-  const tree = new THREE.Group();
-  tree.position.set(-4.3, 0, -1.8);
-  tree.add(box(0.3, 0.5, 0.3, standard(0x4e342e), 0, 0.25, 0));
-  [[1.3, 1.4, 1.0], [1.0, 1.2, 1.8], [0.7, 1.0, 2.5]].forEach(([radius, height, y]) => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 10), standard(0x1b5e20));
-    cone.position.y = y;
-    tree.add(cone);
-  });
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), glow(0xffd600));
-  star.position.y = 3.15;
-  tree.add(star);
-  const bulbs = [];
-  const colors = [0xff1744, 0xffd600, 0x00e5ff, 0x76ff03];
-  for (let i = 0; i < 28; i++) {
-    const y = 0.7 + Math.random() * 2.1;
-    const radius = (1.3 * (3.1 - y)) / 2.6;
-    const angle = Math.random() * Math.PI * 2;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), glow(colors[i % colors.length]));
-    bulb.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-    bulb.userData.phase = Math.random() * Math.PI * 2;
-    tree.add(bulb);
-    bulbs.push(bulb);
+    g.font = "bold 28px monospace";
+    g.fillStyle = "#00e676";
+    ["SANTA.EXE  v24.12", "ΓΡΑΜΜΑΤΑ: 1.284.903", "ΔΩΡΑ: ΕΤΟΙΜΑ  ✓", "ΤΑΡΑΝΔΟΙ: ΚΟΙΜΟΥΝΤΑΙ"].forEach((line, i) => g.fillText(line, 28, 60 + i * 52));
+    return;
   }
-  return { tree, bulbs };
-}
-
-// ---------- Γραφείο και υπολογιστής ----------
-const SCREEN_TEXTS = {
-  ok: ["SANTA.EXE  v24.12", "ΔΩΡΑ: 7.952.114.003  ✓", "ΕΛΚΗΘΡΟ: ΕΤΟΙΜΟ  ✓", "ΤΑΡΑΝΔΟΙ: ΚΟΙΜΟΥΝΤΑΙ"],
-  error: ["⚠ SANTA.EXE HAS", "STOPPED RESPONDING", "", "SYSTEM OVERRIDE..."],
-};
-
-function drawScreen(g, w, h, mode = "ok") {
+  if (mode === "noise" || mode === "chaos") {
+    for (let i = 0; i < (mode === "noise" ? 900 : 40); i++) {
+      g.fillStyle = mode === "noise" ? (Math.random() > 0.5 ? "#ffffff" : "#111111") : `hsl(${Math.random() * 360}, 100%, 55%)`;
+      const big = mode === "chaos";
+      g.fillRect(Math.random() * w, Math.random() * h, big ? 30 + Math.random() * 200 : 8, big ? 6 + Math.random() * 40 : 6);
+    }
+    return;
+  }
+  // warning / error: προειδοποίηση με ένα μεγάλο κόκκινο κουμπί
   const isError = mode === "error";
-  g.fillStyle = isError ? "#2a0000" : "#001a0d";
+  g.fillStyle = isError ? "#2a0000" : "#0b0b12";
   g.fillRect(0, 0, w, h);
-  g.font = "bold 30px monospace";
-  g.fillStyle = isError ? "#ff1744" : "#00e676";
-  SCREEN_TEXTS[isError ? "error" : "ok"].forEach((line, i) => g.fillText(line, 24, 56 + i * 48));
+  g.fillStyle = "#ffd600";
+  for (let i = 0; i < w; i += 40) {
+    g.fillRect(i, 0, 20, 12);
+    g.fillRect(i + 20, h - 12, 20, 12);
+  }
+  g.textAlign = "center";
+  g.font = "bold 40px sans-serif";
+  g.fillStyle = isError ? "#ff1744" : "#ffd600";
+  g.fillText(isError ? "⚠ SANTA.EXE HAS" : "SANTA, DON'T PRESS", w / 2, 70);
+  g.fillText(isError ? "STOPPED RESPONDING" : "THAT BUTTON!", w / 2, 118);
+  const shine = g.createRadialGradient(w / 2 - 20, 205, 8, w / 2, 220, 70);
+  shine.addColorStop(0, "#ffcdd2");
+  shine.addColorStop(0.35, "#ff1744");
+  shine.addColorStop(1, "#5d0000");
+  g.fillStyle = shine;
+  g.beginPath();
+  g.arc(w / 2, 222, 66, 0, Math.PI * 2);
+  g.fill();
   if (isError) {
-    // «σπασμένες» γραμμές σαν χαλασμένη εικόνα
     for (let i = 0; i < 8; i++) {
       g.fillStyle = ["#ff00aa", "#00e5ff", "#ffffff"][i % 3];
       g.fillRect(0, Math.random() * h, w, 2 + Math.random() * 10);
     }
   }
+  g.textAlign = "left";
 }
 
+// Άσπρο γραφείο με κόκκινα πόδια, μολυβοθήκη και καρέκλα
 function createDesk() {
   const desk = new THREE.Group();
-  const wood = standard(0x6d4c41);
-  desk.add(box(3.2, 0.12, 1.3, wood, 0, 1, -1.6));
-  [-1.45, 1.45].forEach((x) => desk.add(box(0.12, 1, 1.2, wood, x, 0.5, -1.6)));
-  desk.add(box(0.15, 0.6, 0.15, standard(0x263238), 0, 1.35, -1.85)); // βάση οθόνης
-  desk.add(box(2.3, 1.4, 0.12, standard(0x263238), 0, 2.05, -1.86));  // πλαίσιο οθόνης
-  const screen = canvasTexture(512, 300, drawScreen);
-  const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.23), new THREE.MeshBasicMaterial({ map: screen.texture }));
-  screenMesh.position.copy(SCREEN_POSITION);
-  desk.add(screenMesh);
-  desk.add(box(1.2, 0.05, 0.4, standard(0x37474f), 0, 1.09, -1.2)); // πληκτρολόγιο
-  return { desk, redrawScreen: screen.redraw };
-}
+  desk.add(box(3.0, 0.1, 1.1, standard(CREAM), 0, DESK_TOP - 0.05, -1.45));
+  desk.add(box(3.0, 0.08, 0.02, standard(RED), 0, DESK_TOP - 0.06, -0.89)); // κόκκινη ρίγα μπροστά
+  [[-1.4, -0.98], [1.4, -0.98], [-1.4, -1.92], [1.4, -1.92]].forEach(([x, z]) => desk.add(box(0.1, DESK_TOP - 0.1, 0.1, standard(RED), x, (DESK_TOP - 0.1) / 2, z)));
 
-// ---------- Το κόκκινο κουμπί ----------
-function createButton() {
-  const group = new THREE.Group();
-  group.add(box(0.7, 1, 0.7, standard(0x37474f, { metalness: 0.6 }), BUTTON_POSITION.x, 0.5, BUTTON_POSITION.z));
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.06, 24), standard(0xffd600));
-  base.position.set(BUTTON_POSITION.x, 1.03, BUTTON_POSITION.z);
-  const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.24, 0.14, 24),
-    standard(0xff1744, { emissive: 0xb00020, emissiveIntensity: 0.8 })
-  );
-  cap.position.copy(BUTTON_POSITION);
-  group.add(base, cap);
-
-  // Ταμπέλα «DO NOT PRESS» σε ένα κοντάρι
-  const { texture } = canvasTexture(256, 128, (g, w, h) => {
-    for (let i = -4; i < 12; i++) {
-      g.fillStyle = i % 2 ? "#ffd600" : "#111";
-      g.beginPath();
-      g.moveTo(i * 32, 0);
-      g.lineTo(i * 32 + 32, 0);
-      g.lineTo(i * 32 + 32 - h, h);
-      g.lineTo(i * 32 - h, h);
-      g.fill();
-    }
-    g.fillStyle = "#111";
-    g.fillRect(14, 30, w - 28, h - 60);
-    g.fillStyle = "#ff1744";
-    g.font = "bold 34px sans-serif";
-    g.textAlign = "center";
-    g.fillText("DO NOT PRESS", w / 2, h / 2 + 12);
+  // μολυβοθήκη με μολύβια
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.26, 16), standard(CREAM));
+  cup.position.set(-1.15, DESK_TOP + 0.13, -1.2);
+  desk.add(cup);
+  [[-0.03, 0xd32f45], [0.03, 0x212121], [0, 0x1565c0]].forEach(([dx, color], i) => {
+    const pencil = box(0.025, 0.36, 0.025, standard(color), -1.15 + dx, DESK_TOP + 0.3, -1.2 + (i - 1) * 0.03);
+    pencil.rotation.z = dx * 4;
+    desk.add(pencil);
   });
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
-  sign.position.set(BUTTON_POSITION.x - 0.15, 1.75, BUTTON_POSITION.z - 0.3);
-  sign.rotation.y = 0.35;
-  group.add(sign, box(0.04, 0.75, 0.04, standard(0x9e9e9e), BUTTON_POSITION.x - 0.15, 1.2, BUTTON_POSITION.z - 0.32));
-  return { button: group, cap };
+
+  // καρέκλα πίσω από τον Βασίλη
+  desk.add(box(1.3, 1.5, 0.15, standard(CREAM), 0, 1.25, -3.05), box(1.3, 0.12, 0.9, standard(CREAM), 0, 0.55, -2.65));
+  desk.add(box(1.32, 0.15, 0.17, standard(RED), 0, 2.0, -3.05));
+  return desk;
 }
 
-// ---------- Ο Βασίλης (όρθιος, με χέρι που κινείται) ----------
+// Το laptop δίπλα του. Η οθόνη κοιτάει προς τον Βασίλη.
+function createLaptop() {
+  const laptop = new THREE.Group();
+  laptop.position.set(0.95, DESK_TOP + 0.02, -1.6);
+  laptop.lookAt(SANTA_HEAD.x, DESK_TOP + 0.02, SANTA_HEAD.z); // το +z του laptop δείχνει στον Βασίλη
+  const grey = standard(0xcfd8dc);
+  laptop.add(box(0.8, 0.04, 0.55, grey, 0, 0, 0));
+  const hinge = new THREE.Group();
+  hinge.position.set(0, 0.02, -0.27);
+  hinge.rotation.x = -0.25; // γέρνει λίγο πίσω
+  hinge.add(box(0.8, 0.52, 0.03, grey, 0, 0.26, -0.016));
+  const screen = canvasTexture(512, 320, drawScreen);
+  const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.46), new THREE.MeshBasicMaterial({ map: screen.texture }));
+  screenMesh.position.set(0, 0.26, 0.001);
+  hinge.add(screenMesh);
+  laptop.add(hinge);
+  return { laptop, screenMesh, redrawScreen: screen.redraw };
+}
+
+// Το κόκκινο κουμπί (εμφανίζεται μαγικά πάνω στο γραφείο)
+function createButton() {
+  const button = new THREE.Group();
+  button.position.set(BUTTON_POSITION.x, DESK_TOP, BUTTON_POSITION.z);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.07, 28), standard(CREAM));
+  base.position.y = 0.035;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.07, 28), new THREE.MeshToonMaterial({ color: 0xff1744, emissive: 0x7a0010 }));
+  cap.position.y = 0.1;
+  button.add(base, cap);
+  button.scale.setScalar(0.001); // κρυμμένο στην αρχή
+  return { button, cap };
+}
+
+// Στοίβα με γράμματα από τα παιδιά (πετάνε στον χαμό)
+function createLetters() {
+  const group = new THREE.Group();
+  const colors = [0xffffff, 0xfff8e1, 0xe3f2fd, 0xfce4ec];
+  const letters = [];
+  for (let i = 0; i < 30; i++) {
+    const letter = box(0.32, 0.012, 0.22, standard(colors[i % colors.length]), 0, 0, 0);
+    letter.position.set(-1.05 + (Math.random() - 0.5) * 0.2, DESK_TOP + 0.01 + i * 0.013, -1.65 + (Math.random() - 0.5) * 0.2);
+    letter.rotation.y = (Math.random() - 0.5) * 0.8;
+    letter.add(box(0.05, 0.014, 0.06, glow(0xd50000), 0.11, 0, -0.06)); // γραμματόσημο
+    letter.userData.home = letter.position.clone();
+    letter.userData.homeRotation = letter.rotation.clone();
+    letter.userData.spin = new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    letter.userData.orbit = { radius: 1 + Math.random() * 2.5, speed: 1.5 + Math.random() * 2, height: 1.2 + Math.random() * 3, angle: Math.random() * Math.PI * 2 };
+    group.add(letter);
+    letters.push(letter);
+  }
+  return { group, letters };
+}
+
+// Ο παράξενος μαύρος φάκελος με την πράσινη σφραγίδα
+function createEnvelope() {
+  const envelope = new THREE.Group();
+  envelope.position.copy(ENVELOPE_POSITION);
+  envelope.rotation.y = 0.25;
+  envelope.add(box(0.42, 0.02, 0.3, standard(0x1c1c26), 0, 0, 0));
+  const flap = new THREE.Group(); // το καπάκι γυρίζει γύρω από την πίσω άκρη
+  flap.position.set(0, 0.012, -0.15);
+  const flapShape = new THREE.Shape([new THREE.Vector2(-0.21, 0), new THREE.Vector2(0.21, 0), new THREE.Vector2(0, 0.2)]);
+  const flapMesh = new THREE.Mesh(new THREE.ShapeGeometry(flapShape), standard(0x2a2a36, { side: THREE.DoubleSide }));
+  flapMesh.rotation.x = Math.PI / 2;
+  flap.add(flapMesh);
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.01, 16), glow(0x00e676));
+  seal.position.set(0, 0.002, 0.15);
+  flap.add(seal);
+  envelope.add(flap);
+  const light = new THREE.PointLight(0x00e676, 0, 1.2);
+  light.position.set(0, 0.25, 0);
+  envelope.add(light);
+  return { envelope, flap, envelopeLight: light };
+}
+
+// Η «μυστηριώδης ψηφιακή δημιουργία»: ένας κύβος από φως
+function createDigitalThing() {
+  const thing = new THREE.Group();
+  thing.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), glow(0x00e5ff)));
+  thing.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.16, 0)), new THREE.LineBasicMaterial({ color: 0xff00aa })));
+  thing.visible = false;
+  return thing;
+}
+
+// Κυκλάκια και γραμμές που αιωρούνται γύρω του, όπως στο σκίτσο
+function createDecorations() {
+  const group = new THREE.Group();
+  const floaters = [];
+  const add = (mesh, x, y, z) => {
+    mesh.position.set(x, y, z);
+    mesh.userData.home = mesh.position.clone();
+    mesh.userData.phase = Math.random() * Math.PI * 2;
+    group.add(mesh);
+    floaters.push(mesh);
+  };
+  [[0.25, -1.3, 2.9, 0x263238], [0.18, 1.5, 2.6, RED], [0.32, 1.9, 3.4, 0x263238], [0.12, -1.8, 2.0, 0x263238], [0.15, 2.0, 1.6, RED]].forEach(([r, x, y, color]) => {
+    add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 40), glow(color)), x, y, -2.9);
+  });
+  [[0.07, -1.6, 3.1, RED], [0.1, 1.2, 2.9, 0xffab91], [0.05, 2.2, 2.2, RED], [0.06, -2.1, 1.6, RED], [0.09, -0.9, 3.5, 0x263238]].forEach(([r, x, y, color]) => {
+    add(new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), glow(color)), x, y, -2.85);
+  });
+  // λεπτές καμπύλες γραμμές
+  [[[-2.6, 2.2], [-1.6, 3.6], [-0.6, 3.0]], [[0.8, 3.3], [1.8, 3.9], [2.5, 2.4]]].forEach((points, i) => {
+    const curve = new THREE.QuadraticBezierCurve3(...points.map(([x, y]) => new THREE.Vector3(x, y, -2.95)));
+    add(new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 0.008, 4), glow(i ? 0xff8a80 : RED)), 0, 0, 0);
+  });
+  return { group, floaters };
+}
+
+// ---------- Ο Άγιος Βασίλης (κάθεται πίσω από το γραφείο) ----------
 function createSanta() {
   const santa = new THREE.Group();
-  const red = standard(0xd50000, { emissive: 0x3a0000 });
-  const white = standard(0xffffff, { emissive: 0x222222 });
-  const skin = standard(0xffcc99);
-  const black = standard(0x212121);
+  santa.position.set(0, 0, SANTA_HEAD.z);
+  const red = standard(RED);
+  const white = standard(0xffffff);
+  const skin = standard(0xffd1b3);
+  const dark = standard(0x263238);
 
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.1, 20), red);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.1, 24), red);
   body.position.y = 0.95;
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.12, 20), black);
-  belt.position.y = 0.85;
-  const buckle = box(0.18, 0.14, 0.05, glow(0xffd600), 0, 0.85, 0.52);
-  [-0.18, 0.18].forEach((x) => santa.add(box(0.22, 0.4, 0.3, black, x, 0.2, 0.05)));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 20), skin);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), red);
+  belly.position.set(0, 0.9, 0.08);
+  belly.scale.set(1, 0.9, 0.95);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.09, 10, 28), white);
+  collar.position.y = 1.47;
+  collar.rotation.x = Math.PI / 2;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 20), skin);
   head.position.y = 1.75;
-  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 20, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65), white);
-  beard.position.set(0, 1.7, 0.08);
-  beard.scale.set(1, 1.3, 0.9);
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.65, 20), red);
-  hat.position.set(0, 2.2, -0.05);
-  hat.rotation.x = -0.3;
-  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.07, 8, 24), white);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), standard(0xff8a80));
+  nose.position.set(0, 1.76, 0.3);
+  const cheeks = [-0.16, 0.16].map((x) => {
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), standard(0xffab91));
+    cheek.position.set(x, 1.7, 0.25);
+    return cheek;
+  });
+  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 20, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), white);
+  beard.position.set(0, 1.62, 0.08);
+  beard.scale.set(1.05, 1.5, 0.95);
+  const moustache = [-1, 1].map((side) => {
+    const half = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), white);
+    half.position.set(side * 0.08, 1.69, 0.29);
+    half.scale.set(1.3, 0.6, 0.6);
+    return half;
+  });
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.65, 24), red);
+  hat.position.set(0.05, 2.2, -0.05);
+  hat.rotation.set(-0.3, 0, -0.25);
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.08, 10, 28), white);
   brim.position.y = 1.95;
   brim.rotation.x = Math.PI / 2;
-  const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), white);
-  pompom.position.set(0, 2.5, -0.22);
-  [-0.11, 0.11].forEach((x) => santa.add(box(0.05, 0.05, 0.02, black, x, 1.8, 0.28)));  // μάτια
-  santa.add(body, belt, buckle, head, beard, hat, brim, pompom);
+  const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), white);
+  pompom.position.set(0.22, 2.45, -0.2);
+  [-0.11, 0.11].forEach((x) => santa.add(box(0.05, 0.05, 0.02, dark, x, 1.84, 0.28)));        // μάτια
+  [-0.11, 0.11].forEach((x) => santa.add(box(0.11, 0.035, 0.02, white, x, 1.93, 0.27)));      // φρύδια
+  santa.add(body, belly, collar, head, nose, ...cheeks, beard, ...moustache, hat, brim, pompom);
 
-  // Χέρια: το καθένα γυρίζει από τον ώμο
+  // Χέρια: το καθένα γυρίζει από τον ώμο (το μανίκι είναι στον τοπικό άξονα +z)
   const arms = [-1, 1].map((side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.5, 1.4, 0);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.7, 12), red);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.7, 14), red);
     sleeve.rotation.x = Math.PI / 2;
     sleeve.position.z = 0.35;
-    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), white);
-    mitten.position.z = 0.75;
-    shoulder.add(sleeve, mitten);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 14), white);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.z = 0.68;
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), white);
+    mitten.position.z = 0.8;
+    shoulder.add(sleeve, cuff, mitten);
     santa.add(shoulder);
     return shoulder;
   });
-  return { santa, leftArm: arms[0], rightArm: arms[1] };
-}
 
-// ---------- Το ξωτικό ----------
-function createElf() {
-  const elf = new THREE.Group();
-  const green = standard(0x2e7d32);
-  const skin = standard(0xffcc99);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 0.6, 16), green);
-  body.position.y = 0.6;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), skin);
-  head.position.y = 1.08;
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 16), standard(0xd50000));
-  hat.position.set(0, 1.45, -0.08);
-  hat.rotation.x = -0.5;
-  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), glow(0xffd600));
-  bell.position.set(0, 1.62, -0.32);
-  [-1, 1].forEach((side) => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 8), skin);
-    ear.position.set(side * 0.24, 1.12, 0);
-    ear.rotation.z = -side * 1.2;
-    elf.add(ear);
+  // Ένα γράμμα στο δεξί του χέρι (στη σκηνή που διαβάζει)
+  const { texture } = canvasTexture(128, 160, (g, w, h) => {
+    g.fillStyle = "#fffdf5";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#1565c0";
+    g.lineWidth = 3;
+    for (let y = 30; y < h - 10; y += 16) {
+      g.beginPath();
+      g.moveTo(14, y);
+      for (let x = 14; x < w - 14; x += 8) g.lineTo(x, y + Math.sin(x * 0.7 + y) * 2);
+      g.stroke();
+    }
+    g.fillStyle = "#e53935";
+    g.font = "28px sans-serif";
+    g.fillText("❤", w - 40, h - 14);
   });
-  const mouth = box(0.12, 0.08, 0.02, standard(0x3e0000), 0, 1.0, 0.21); // ανοιχτό στόμα — φωνάζει!
-  [-0.08, 0.08].forEach((x) => elf.add(box(0.04, 0.05, 0.02, standard(0x111111), x, 1.13, 0.2)));
-  const legs = [-0.12, 0.12].map((x) => {
-    const leg = box(0.12, 0.35, 0.12, green, x, 0.18, 0);
-    elf.add(leg);
-    return leg;
-  });
-  const arms = [-1, 1].map((side) => {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.3, 0.8, 0);
-    const arm = box(0.09, 0.4, 0.09, green, 0, 0.2, 0);
-    shoulder.add(arm);
-    elf.add(shoulder);
-    return shoulder;
-  });
-  elf.add(body, head, hat, bell, mouth);
-  return { elf, elfArms: arms, elfLegs: legs };
-}
-
-// ---------- Χιόνι που πέφτει ----------
-function createSnow() {
-  const count = 300;
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * 12;
-    positions[i * 3 + 1] = Math.random() * 6;
-    positions[i * 3 + 2] = -3 + Math.random() * 7;
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xffffff, size: 0.04, transparent: true, opacity: 0.6 }));
+  const handLetter = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.4), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+  handLetter.position.set(0, 0.22, 0.9);
+  handLetter.rotation.x = Math.PI / 2;
+  arms[1].add(handLetter);
+  return { santa, leftArm: arms[0], rightArm: arms[1], handLetter };
 }
 
 // Φτιάχνει όλο το σκηνικό και επιστρέφει τα κομμάτια που «παίζουν» στην ταινία
 export function buildSet() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05071a);
-  scene.fog = new THREE.Fog(0x05071a, 10, 22);
+  scene.background = new THREE.Color(0x2a1a22);
+  scene.fog = new THREE.Fog(0x2a1a22, 12, 24);
 
-  scene.add(new THREE.AmbientLight(0x8090ff, 0.5));
-  const moon = new THREE.DirectionalLight(0x9fb7ff, 1.2);
-  moon.position.set(-3, 5, 4);
-  scene.add(moon);
-  const warm = new THREE.PointLight(0xffa040, 25, 12); // ζεστό φως, σαν από τζάκι
-  warm.position.set(3, 3, 2);
-  scene.add(warm);
-  const screenLight = new THREE.PointLight(0x00e676, 6, 5);
-  screenLight.position.set(0, 2, -1);
-  scene.add(screenLight);
-  const alarm = new THREE.PointLight(0xff1744, 0, 16); // σβηστό, μέχρι τον συναγερμό
+  const ambient = new THREE.AmbientLight(0xfff0f0, 0.6);
+  const key = new THREE.DirectionalLight(0xfff2e6, 1.4); // κύριο φως, ρίχνει σκιές
+  key.position.set(2.5, 6, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -3, near: 1, far: 20 });
+  key.shadow.bias = -0.0008;
+  const screenLight = new THREE.PointLight(0x00e676, 0.8, 2.2); // απαλό φως από την οθόνη (η θέση μπαίνει πιο κάτω)
+  const alarm = new THREE.PointLight(0xff1744, 0, 16); // σβηστό, μέχρι τον χαμό
   alarm.position.set(0, 4.5, 1);
-  scene.add(alarm);
+  scene.add(ambient, key, screenLight, alarm);
 
-  const { tree, bulbs } = createTree();
-  const { desk, redrawScreen } = createDesk();
+  const { room, bulbs, flames, fireLight } = buildWorkshop();
+  const desk = createDesk();
+  const { laptop, screenMesh, redrawScreen } = createLaptop();
   const { button, cap } = createButton();
-  const { santa, leftArm, rightArm } = createSanta();
-  const { elf, elfArms, elfLegs } = createElf();
-  const snow = createSnow();
-  scene.add(createRoom(), tree, desk, button, santa, elf, snow);
+  const { group: letterPile, letters } = createLetters();
+  const { envelope, flap, envelopeLight } = createEnvelope();
+  const thing = createDigitalThing();
+  const { group: decorations, floaters } = createDecorations();
+  const { santa, leftArm, rightArm, handLetter } = createSanta();
+  scene.add(room, desk, laptop, button, letterPile, envelope, thing, decorations, santa);
 
-  return { scene, bulbs, redrawScreen, cap, santa, leftArm, rightArm, elf, elfArms, elfLegs, snow, alarm, warm, screenLight };
+  // σκιές: όλα τα «κανονικά» αντικείμενα ρίχνουν και δέχονται σκιά
+  scene.traverse((object) => {
+    if (object.isMesh && object.material.isMeshToonMaterial) {
+      object.castShadow = true;
+      object.receiveShadow = true;
+    }
+  });
+  scene.updateMatrixWorld(true);
+  const screenPosition = screenMesh.getWorldPosition(new THREE.Vector3());
+  const screenNormal = new THREE.Vector3(0, 0, 1).transformDirection(screenMesh.matrixWorld);
+  screenLight.position.copy(screenPosition).addScaledVector(screenNormal, 0.35);
+
+  return {
+    scene, bulbs, flames, fireLight, redrawScreen, screenPosition, screenNormal, button, cap, letters,
+    envelope, flap, envelopeLight, thing, floaters, santa, leftArm, rightArm, handLetter, ambient, alarm, screenLight,
+  };
 }

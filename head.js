@@ -16,7 +16,6 @@ const CHIN = 152;
 const GAIN = 3.5;        // ενίσχυση: μικρό γύρισμα κεφαλιού = μεγάλη κίνηση κάμερας
 const DEAD_ZONE = 0.08;  // πολύ μικρές κινήσεις αγνοούνται (για να μην τρέμει)
 const SMOOTHING = 0.25;  // 0..1, πόσο γρήγορα ακολουθεί
-const FACE_EVERY = 2;    // το πρόσωπο ανιχνεύεται 1 φορά στα 2 frames της κάμερας (είναι βαρύ)
 const RECENTER = 0.01;   // το «ίσια μπροστά» προσαρμόζεται σιγά σιγά σε κάθε πρόσωπο
 
 // x: -1 (κοιτάς αριστερά) ως 1 (κοιτάς δεξιά), y: -1 (κάτω) ως 1 (πάνω)
@@ -25,7 +24,6 @@ export const head = { x: 0, y: 0 };
 let landmarker = null;
 let video = null;
 let lastVideoTime = -1;
-let frameCount = 0;
 let neutral = null; // πώς είναι το πρόσωπό σου όταν κοιτάς ίσια
 
 // Χρησιμοποιεί το ίδιο <video> με τα χέρια. Αν αποτύχει, το παιχνίδι παίζει κανονικά.
@@ -61,17 +59,16 @@ function shape(value) {
   return Math.max(-1, Math.min(1, sign * size * GAIN));
 }
 
+// Επιστρέφει true αν έγινε ανίχνευση σε αυτό το frame
 export function updateHead() {
-  if (!landmarker || video.currentTime === lastVideoTime) return;
+  if (!landmarker || video.currentTime === lastVideoTime) return false;
   lastVideoTime = video.currentTime;
-  frameCount += 1;
-  if (frameCount % FACE_EVERY !== 0) return;
 
   const faces = landmarker.detectForVideo(video, performance.now()).faceLandmarks;
   if (faces.length === 0) {
     head.x *= 1 - SMOOTHING; // χωρίς πρόσωπο, η κάμερα γυρίζει σιγά στο κέντρο
     head.y *= 1 - SMOOTHING;
-    return;
+    return true;
   }
   const p = faces[0];
   // Η εικόνα δεν είναι καθρέφτης: όταν στρίβεις δεξιά, η μύτη πάει προς τα αριστερά της εικόνας
@@ -86,4 +83,5 @@ export function updateHead() {
 
   head.x += (shape(yaw - neutral.yaw) - head.x) * SMOOTHING;
   head.y += (shape(pitch - neutral.pitch) - head.y) * SMOOTHING;
+  return true;
 }

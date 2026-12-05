@@ -55,6 +55,8 @@ export const WORLDS = [
     lines: 0x4a2bff,
     fog: 0x020008,
     stars: 0xaaddff,
+    sky: [0x1a0050, 0x000000, 0xff00aa], // πάνω, κάτω, «σύννεφα»
+    trail: 0x00e5ff,
     obstacle: glitchCube,
   },
   {
@@ -63,6 +65,8 @@ export const WORLDS = [
     lines: 0x82b1ff,
     fog: 0x01102a,
     stars: 0xffffff,
+    sky: [0x0a3d7a, 0x000814, 0x80d8ff],
+    trail: 0xb3e5fc,
     obstacle: iceCrystal,
   },
   {
@@ -71,17 +75,21 @@ export const WORLDS = [
     lines: 0xff4081,
     fog: 0x1a0010,
     stars: 0xffc1e3,
+    sky: [0x5c0033, 0x0d0006, 0xff80ab],
+    trail: 0xff4081,
     obstacle: candy,
   },
 ];
 
 // Βάφει όλη τη σκηνή στα χρώματα του κόσμου
-export function applyWorld(world, { scene, rings, lines, stars }) {
+export function applyWorld(world, { scene, rings, lines, stars, sky, trail }) {
   rings.forEach((ring, i) => ring.material.color.set(world.rings[i % 2]));
   lines.forEach((line) => line.material.color.set(world.lines));
   scene.fog.color.set(world.fog);
   scene.background.set(world.fog);
   stars.material.color.set(world.stars);
+  sky.setColors(world.sky);
+  trail.setTint(world.trail);
 }
 
 // Σε ποιον κόσμο είμαστε: οι κόσμοι μοιράζονται ίσα τον χρόνο ως τον boss
