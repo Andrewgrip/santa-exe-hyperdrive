@@ -9,7 +9,11 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildSet, BUTTON_POSITION, SCREEN_POSITION } from "./cutscene-set.js";
-import { play, setMusic } from "./audio.js";
+import { play, setMusic, isMuted } from "./audio.js";
+
+// Φωνές: ελληνική φωνή των Windows, πιο βαριά για τον Βασίλη και πιο ψιλή για το ξωτικό (ffmpeg)
+const VOICES = { santa: new Audio("voices/santa.mp3"), elf: new Audio("voices/elf.mp3") };
+const stopVoices = () => Object.values(VOICES).forEach((voice) => { voice.pause(); voice.currentTime = 0; });
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const B = BUTTON_POSITION;
@@ -18,21 +22,21 @@ const B = BUTTON_POSITION;
 const SHOTS = [
   { name: "establish", start: 0, end: 3, from: v(0.8, 3.3, 9.5), to: v(0.3, 2.6, 6.8), look: v(-0.6, 1.6, -1),
     say: ["system", "📍 ΒΟΡΕΙΟΣ ΠΟΛΟΣ — 24 ΔΕΚΕΜΒΡΙΟΥ, 23:59"] },
-  { name: "button", start: 3, end: 5.4, from: v(B.x - 1.1, B.y + 0.6, B.z + 1.7), to: v(B.x - 0.7, B.y + 0.35, B.z + 1.15), look: B,
-    say: ["santa", "🎅 Χμμ... ένα κόκκινο κουμπί; Τι να κάνει άραγε;"] },
-  { name: "elf", start: 5.4, end: 7.6, from: v(-3.2, 1.8, 6.2), to: v(-2.4, 1.6, 5.3), look: null,
-    say: ["elf", "🧝 ΒΑΣΙΛΗ!!! ΜΗΝ ΤΟ ΠΑΤΗΣΕΙΣ!!!"] },
-  { name: "press", start: 7.6, end: 8.9, from: v(B.x - 1.4, B.y + 0.7, B.z + 0.6), to: v(B.x - 1.2, B.y + 0.5, B.z + 0.5), look: v(B.x, B.y + 0.25, B.z),
+  { name: "button", start: 3, end: 8.4, from: v(B.x - 1.1, B.y + 0.6, B.z + 1.7), to: v(B.x - 0.7, B.y + 0.35, B.z + 1.15), look: B,
+    say: ["santa", "🎅 Χο, χο, χο! Ένα κόκκινο κουμπί! Άραγε, τι να κάνει;"], voice: "santa" },
+  { name: "elf", start: 8.4, end: 11.2, from: v(-3.2, 1.8, 6.2), to: v(-2.4, 1.6, 5.3), look: null,
+    say: ["elf", "🧝 Όχι, Άγιε Βασίλη! Μην το πατήσεις!"], voice: "elf" },
+  { name: "press", start: 11.2, end: 12.5, from: v(B.x - 1.4, B.y + 0.7, B.z + 0.6), to: v(B.x - 1.2, B.y + 0.5, B.z + 0.5), look: v(B.x, B.y + 0.25, B.z),
     say: null },
-  { name: "alarm", start: 8.9, end: 10.9, from: v(0.2, 3.2, 7), to: v(0, 2.9, 6.2), look: v(0, 1.6, -1),
+  { name: "alarm", start: 12.5, end: 14.5, from: v(0.2, 3.2, 7), to: v(0, 2.9, 6.2), look: v(0, 1.6, -1),
     say: ["system", "⚠ SANTA.EXE HAS STOPPED RESPONDING"] },
-  { name: "suck", start: 10.9, end: 12.6, from: v(0, 2.2, 3.2), to: v(SCREEN_POSITION.x, SCREEN_POSITION.y, SCREEN_POSITION.z + 0.25), look: SCREEN_POSITION,
-    say: ["system", "ΤΑ ΧΡΙΣΤΟΥΓΕΝΝΑ ΑΝΕΒΑΙΝΟΥΝ ΣΤΟ ΔΙΑΔΙΚΤΥΟ..."] },
+  { name: "suck", start: 14.5, end: 16.2, from: v(0, 2.2, 3.2), to: v(SCREEN_POSITION.x, SCREEN_POSITION.y, SCREEN_POSITION.z + 0.25), look: SCREEN_POSITION,
+    say: ["system", "Ο ΑΓΙΟΣ ΒΑΣΙΛΗΣ ΡΟΥΦΙΕΤΑΙ ΜΕΣΑ ΣΤΟ ΔΙΑΔΙΚΤΥΟ…"] },
 ];
 const END = SHOTS[SHOTS.length - 1].end;
-const ARM_DOWN_START = 7.8;  // πότε αρχίζει να κατεβαίνει το χέρι
-const PRESS_AT = 8.35;       // ΚΛΙΚ
-const ELF_RUN = [5.4, 6.9];  // από πότε ως πότε τρέχει το ξωτικό
+const ARM_DOWN_START = 11.4;  // πότε αρχίζει να κατεβαίνει το χέρι
+const PRESS_AT = 11.95;       // ΚΛΙΚ
+const ELF_RUN = [8.4, 9.9];   // από πότε ως πότε τρέχει το ξωτικό
 const ELF_FROM = v(-6.5, 0, 1.4);
 const ELF_TO = v(-0.9, 0, 1.4);
 
@@ -68,7 +72,7 @@ export function createCutscene(renderer) {
   const subtitle = document.getElementById("intro");
   const speaker = document.getElementById("intro-speaker");
   const text = document.getElementById("intro-text");
-  const SPEAKERS = { system: "SYSTEM", santa: "ΒΑΣΙΛΗΣ", elf: "ΞΩΤΙΚΟ" };
+  const SPEAKERS = { system: "SYSTEM", santa: "ΑΓΙΟΣ ΒΑΣΙΛΗΣ", elf: "ΞΩΤΙΚΟ" };
 
   let t = 0;
   let playing = false;
@@ -89,7 +93,7 @@ export function createCutscene(renderer) {
   function enterShot(shot) {
     currentShot = shot;
     showSubtitle(shot.say);
-    if (shot.name === "elf") play("elf");
+    if (shot.voice && !isMuted()) VOICES[shot.voice].play().catch(() => {}); // χωρίς φωνή απλά μένει η λεζάντα
     if (shot.name === "alarm") {
       play("alarm");
       document.body.classList.add("glitch");
@@ -169,6 +173,7 @@ export function createCutscene(renderer) {
     if (!playing) return;
     playing = false;
     showSubtitle(null);
+    stopVoices();
     document.body.classList.remove("glitch");
     removeEventListener("pointerdown", end);
     removeEventListener("keydown", end);

@@ -190,7 +190,6 @@ const SOUNDS = {
     noise({ at: t, length: 0.1, volume: 0.3, bus: sfxBus, freq: 3000 });
   },
   // το ξωτικό φωνάζει: γρήγορες, ψηλές, ανήσυχες νότες
-  elf: (t) => [88, 91, 88, 93, 91, 96].forEach((n, i) => tone({ type: "square", freq: midiToHz(n), at: t + i * 0.07, length: 0.09, volume: 0.08, bus: sfxBus, filter: 5000 })),
   // συναγερμός: σειρήνα δύο νοτών
   alarm: (t) => {
     for (let i = 0; i < 6; i++) tone({ type: "square", freq: i % 2 ? 660 : 880, at: t + i * 0.3, length: 0.28, volume: 0.12, bus: sfxBus, filter: 2500 });
