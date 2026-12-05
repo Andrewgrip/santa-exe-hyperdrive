@@ -12,7 +12,7 @@ import { buildSet, BUTTON_POSITION, SCREEN_POSITION } from "./cutscene-set.js";
 import { play, setMusic, isMuted } from "./audio.js";
 
 // Φωνές: ελληνική φωνή των Windows, πιο βαριά για τον Βασίλη και πιο ψιλή για το ξωτικό (ffmpeg)
-const VOICES = { santa: new Audio("voices/santa.mp3"), elf: new Audio("voices/elf.mp3") };
+const VOICES = { santa: new Audio("voices/santa.mp3?v=2"), elf: new Audio("voices/elf.mp3") };
 const stopVoices = () => Object.values(VOICES).forEach((voice) => { voice.pause(); voice.currentTime = 0; });
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
