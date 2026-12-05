@@ -359,7 +359,7 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
 
   // Ο παίκτης έγινε αόρατος
   function lostPlayer() {
-    if (phase === "fight") ui.say("ΠΟΥ ΠΗΓΕΣ;!");
+    if (phase === "fight") ui.say("⚠ TARGET LOST ⚠");
   }
 
   return {
