@@ -149,7 +149,7 @@ export function createBossFight({ scene, explode, shootAt, hurtPlayer, setTunnel
       shieldHp = BOSS_SHIELD_HP;
       shieldTimer = BOSS_SHIELD_TIME;
       shield.visible = true;
-      ui.say("SHIELD UP — ΛΕΙΖΕΡ: ✋ ΑΡΙΣΤΕΡΗ ΠΑΛΑΜΗ");
+      ui.say("⚠ SHIELD UP ⚠");
       action = { name, timer: 0.5 };
     }
     if (name === "ram") {
