@@ -398,7 +398,8 @@ function updateHud() {
 const pause = createPause({ getState: () => state, setState: (newState) => { state = newState; },
   inBossFight: () => bossFight.hasStarted() || miniBoss.isBusy(), onRestart: () => launch(false), onMainMenu: toMainMenu });
 // κουμπιά αφής και φωνή (voice.js): ✊ ασπίδα και 👻 αόρατος, μόνο όσο παίζεις
-const abilityActions = { onShield: () => state === "playing" && goShield(), onGhost: () => state === "playing" && goGhost() };
+const abilityActions = { onShield: () => state === "playing" && goShield(), onGhost: () => state === "playing" && goGhost(),
+  onInfinite: (name, on) => abilities.setInfinite(name, on) }; // ⚡ DAN MODE (danmode.js)
 [setupTouchControls, setupVoice].forEach((setup) => setup(abilityActions));
 
 // Ο browser αφήνει ήχο μόνο μετά το πρώτο κλικ / άγγιγμα / πλήκτρο

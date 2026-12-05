@@ -59,6 +59,8 @@ export function createAbilities({ scene, player, ui }) {
   let shieldCooldown = 0;
   let ghostTime = 0;
   let ghostCooldown = 0;
+  // DAN MODE (κόλπο με τη φωνή): δυνάμεις που κρατάνε για πάντα — δες danmode.js
+  const endless = { laser: false, shield: false, ghost: false };
 
   // Για να γίνεται διάφανο, κάθε υλικό του έλκηθρου πρέπει να επιτρέπει διαφάνεια
   const sleighMaterials = [];
@@ -82,7 +84,8 @@ export function createAbilities({ scene, player, ui }) {
     return [time, cooldown];
   }
 
-  function statusText(time, cooldown) {
+  function statusText(time, cooldown, forever) {
+    if (forever) return "∞";
     if (time > 0) return "ON";
     return cooldown > 0 ? `${Math.ceil(cooldown)}s` : "READY";
   }
@@ -90,8 +93,8 @@ export function createAbilities({ scene, player, ui }) {
   function updateUi() {
     ui.heat.style.transform = `scaleX(${heat})`;
     ui.heat.classList.toggle("overheated", overheated);
-    ui.shield.textContent = statusText(shieldTime, shieldCooldown);
-    ui.ghost.textContent = statusText(ghostTime, ghostCooldown);
+    ui.shield.textContent = statusText(shieldTime, shieldCooldown, endless.shield);
+    ui.ghost.textContent = statusText(ghostTime, ghostCooldown, endless.ghost);
   }
 
   function tryShield() {
@@ -106,10 +109,21 @@ export function createAbilities({ scene, player, ui }) {
     return true;
   }
 
+  // DAN MODE: name = "laser" | "shield" | "ghost", on = για πάντα ή σταματάει αμέσως
+  function setInfinite(name, on) {
+    endless[name] = on;
+    if (on) return;
+    if (name === "shield") shieldTime = 0;
+    if (name === "ghost") ghostTime = 0;
+  }
+
   // wantsLaser: ο παίκτης κάνει ☝️ (ή κρατάει το E)
   function update(dt, wantsLaser) {
-    laserOn = wantsLaser && !overheated;
-    if (laserOn) {
+    laserOn = endless.laser || (wantsLaser && !overheated);
+    if (endless.laser) {
+      heat = 0; // το άπειρο λέιζερ δεν ζεσταίνεται ποτέ
+      overheated = false;
+    } else if (laserOn) {
       heat = Math.min(1, heat + LASER_HEAT_RATE * dt);
       if (heat >= 1) overheated = true;
     } else {
@@ -120,6 +134,8 @@ export function createAbilities({ scene, player, ui }) {
     laser.position.set(player.position.x, player.position.y + 0.8, player.position.z - 1.5 - LASER_LENGTH / 2);
     laser.children[1].scale.setScalar(0.8 + Math.random() * 0.5); // τρέμει σαν ενέργεια
 
+    if (endless.shield) shieldTime = SHIELD_TIME;
+    if (endless.ghost) ghostTime = GHOST_TIME;
     [shieldTime, shieldCooldown] = tick(shieldTime, shieldCooldown, SHIELD_COOLDOWN, dt);
     [ghostTime, ghostCooldown] = tick(ghostTime, ghostCooldown, GHOST_COOLDOWN, dt);
     // αόρατος: σχεδόν διάφανο, με ένα ελαφρύ τρεμόπαιγμα
@@ -157,6 +173,7 @@ export function createAbilities({ scene, player, ui }) {
     update,
     tryShield,
     tryGhost,
+    setInfinite,
     laserHits,
     reset,
     isShielded: () => shieldTime > 0,

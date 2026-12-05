@@ -5,6 +5,8 @@
 //   "GHOST"          → αόρατος
 // Χρησιμοποιεί την αναγνώριση ομιλίας του browser (Chrome / Edge).
 // =====================================================
+import { createDanMode, DAN_PHRASES } from "./danmode.js";
+
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const LANG = "en-US";
 const LASER_TIME = 1500; // χιλιοστά του δευτερολέπτου που κρατάει το λέιζερ με μία εντολή
@@ -22,7 +24,7 @@ let recognition = null;
 let mic = null; // { context, stream, track }: το μικρόφωνο περνάει από «ενισχυτή» (Web Audio)
 let enabled = false;
 let laserUntil = 0;
-let handlers = { onShield: () => {}, onGhost: () => {} };
+let handlers = { onShield: () => {}, onGhost: () => {}, onInfinite: () => {} };
 // πόσες φορές έχει ήδη εκτελεστεί κάθε εντολή σε κάθε φράση (για να μη γίνει δύο φορές
 // όσο ο browser «διορθώνει» αυτό που άκουσε — αλλά «shield… shield» = δύο φορές)
 let fired = new Map();
@@ -41,14 +43,26 @@ function showStatus(text, heard = false) {
   status.classList.toggle("heard", heard);
 }
 
-const readyText = () => `🎤 VOICE: ON${recognition?.processLocally ? " (FAST)" : ""}`;
+const readyText = () => `🎤 VOICE: ON${recognition?.processLocally ? " (FAST)" : ""}${danMode.isActive() ? " · ⚡ DAN MODE" : ""}`;
+
+// Μήνυμα για λίγο και μετά πάλι «VOICE: ON»
+function flashStatus(text) {
+  showStatus(text, true);
+  setTimeout(() => { if (enabled) showStatus(readyText()); }, 1200);
+}
+
+// ⚡ DAN MODE: μυστικά κόλπα (danmode.js)
+const danMode = createDanMode({
+  commands: COMMANDS,
+  onInfinite: (action, on) => handlers.onInfinite(action, on),
+  say: flashStatus,
+});
 
 function run(command) {
   if (command.action === "laser") laserUntil = performance.now() + LASER_TIME;
   if (command.action === "shield") handlers.onShield();
   if (command.action === "ghost") handlers.onGhost();
-  showStatus(`🎤 ${command.label}!`, true);
-  setTimeout(() => { if (enabled) showStatus(readyText()); }, 900);
+  flashStatus(`🎤 ${command.label}!`);
 }
 
 // Πόσες φορές υπάρχει η εντολή μέσα σε αυτό που άκουσε
@@ -59,12 +73,13 @@ function countIn(text, command) {
 function onResult(event) {
   for (let i = event.resultIndex; i < event.results.length; i++) {
     const guesses = Array.from(event.results[i], (guess) => guess.transcript);
+    const isCheat = guesses.some((text) => danMode.handle(text)); // "infinity laser" ≠ σκέτο "laser"
     COMMANDS.forEach((command) => {
       const key = `${i}:${command.action}`;
       const count = Math.max(...guesses.map((text) => countIn(text, command)));
       if (count <= (fired.get(key) ?? 0)) return;
       fired.set(key, count);
-      run(command); // με το που ακούει τη λέξη — δεν περιμένει να τελειώσεις τη φράση
+      if (!isCheat) run(command); // με το που ακούει τη λέξη — δεν περιμένει να τελειώσεις τη φράση
     });
   }
 }
@@ -78,7 +93,8 @@ function createRecognition() {
   // Νέοι browsers: «περίμενε αυτές τις λέξεις» → τις πιάνει πιο σίγουρα
   if (window.SpeechRecognitionPhrase) {
     try {
-      r.phrases = COMMANDS.map((command) => new window.SpeechRecognitionPhrase(command.label.toLowerCase(), 10));
+      const words = [...COMMANDS.map((command) => command.label.toLowerCase()), ...DAN_PHRASES];
+      r.phrases = words.map((phrase) => new window.SpeechRecognitionPhrase(phrase, 10));
     } catch {
       // δεν υποστηρίζεται — δουλεύει και χωρίς
     }
