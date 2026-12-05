@@ -6,7 +6,7 @@
   <title>SANTA.EXE — Hyperdrive</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 
   <!-- Το Three.js (η βιβλιοθήκη για 3D) φορτώνεται από το ίντερνετ -->
   <script type="importmap">
@@ -45,6 +45,13 @@
     <div class="ability" data-action="invisible"><span class="icon">✊✊</span> GHOST <kbd>R</kbd> <span id="ghost-status">READY</span></div>
   </div>
   <div id="boss-message" class="hidden"></div>
+  <div id="banner" class="hidden"></div>
+  <!-- Combo και ενεργό power-up -->
+  <div id="combo" class="hidden"></div>
+  <div id="powerup" class="hidden">
+    <div id="powerup-name"></div>
+    <div class="meter"><div id="powerup-bar"></div></div>
+  </div>
 
   <!-- Χειριστήρια αφής: εμφανίζονται μόνο σε κινητό/tablet και μόνο όσο παίζεις -->
   <div id="touch-controls" class="hidden">
@@ -71,9 +78,15 @@
     <div id="webcam-label"></div>
   </div>
   <div id="hand-status"></div>
+  <!-- Εισαγωγή: ποιος μιλάει + τι λέει -->
+  <div id="intro" class="hidden">
+    <div id="intro-speaker"></div>
+    <div id="intro-text"></div>
+  </div>
   <div id="loading" class="hidden">ΣΥΝΔΕΣΗ ΚΑΜΕΡΑΣ...</div>
   <!-- Κουμπί: παίζεις με τα χέρια (κάμερα) ή με το πληκτρολόγιο -->
   <button id="hand-toggle" class="text-button"></button>
+  <button id="mute-toggle" class="text-button" title="Ήχος (M)">🔊</button>
 
   <!-- Αρχική οθόνη -->
   <div id="menu" class="overlay">
@@ -93,6 +106,6 @@
   <!-- Κόκκινο/λευκό φλας όταν χτυπάς ή ξεκινάς -->
   <div id="flash"></div>
 
-  <script type="module" src="game.js?v=4"></script>
+  <script type="module" src="game.js?v=5"></script>
 </body>
 </html>

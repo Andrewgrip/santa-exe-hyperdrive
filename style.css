@@ -76,6 +76,60 @@ canvas { display: block; }
   pointer-events: none;
 }
 
+#banner {
+  position: fixed;
+  top: 28%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: clamp(20px, 4vw, 44px);
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: white;
+  text-shadow: 0 0 20px var(--cyan), 0 0 50px var(--cyan);
+  animation: banner-in 2.2s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes banner-in {
+  0% { opacity: 0; transform: scale(1.6); letter-spacing: 30px; }
+  15% { opacity: 1; transform: scale(1); letter-spacing: 6px; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- Combo και power-up ---------- */
+#combo {
+  position: fixed;
+  top: 50%;
+  right: 28px;
+  font-size: clamp(18px, 3vw, 34px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: var(--gold);
+  text-shadow: 0 0 16px var(--gold);
+  white-space: nowrap;
+  transform-origin: right center; /* «σκάει» προς τα μέσα, όχι έξω από την οθόνη */
+  pointer-events: none;
+}
+#combo.pop { animation: pop 0.25s ease-out; }
+@keyframes pop {
+  from { transform: scale(1.5) rotate(-6deg); }
+  to { transform: scale(1); }
+}
+#powerup {
+  position: fixed;
+  top: 64px;
+  left: 32px;
+  width: 200px;
+  font-size: 14px;
+  letter-spacing: 3px;
+  color: var(--gold);
+  text-shadow: 0 0 10px var(--gold);
+  pointer-events: none;
+}
+#powerup-bar { height: 100%; background: var(--gold); transform-origin: left; }
+#hud.hidden ~ #combo, #hud.hidden ~ #powerup { display: none; }
+
 #hud.hidden ~ #abilities { display: none; } /* οι δυνάμεις φαίνονται μόνο όσο παίζεις */
 
 #boss-stage { color: white; font-size: 12px; letter-spacing: 4px; margin-left: 12px; }
@@ -224,6 +278,33 @@ body.touch #webcam-box { width: 160px; height: 120px; top: 80px; bottom: auto; r
   .subtitle { font-size: 16px; letter-spacing: 8px; }
 }
 
+/* ---------- Εισαγωγή ---------- */
+body.cutscene #hand-toggle, body.cutscene #hand-status { display: none; }
+#intro {
+  position: fixed;
+  left: 50%;
+  bottom: 22%;
+  z-index: 7;
+  width: min(760px, 88vw);
+  transform: translateX(-50%);
+  padding: 18px 26px;
+  background: rgba(2, 0, 8, 0.8);
+  border: 2px solid var(--red);
+  box-shadow: 0 0 30px var(--red);
+}
+#intro[data-who="elf"] { border-color: #00e676; box-shadow: 0 0 30px #00e676; }
+#intro-speaker { font-size: 12px; letter-spacing: 4px; color: var(--red); margin-bottom: 8px; }
+#intro[data-who="elf"] #intro-speaker { color: #69f0ae; }
+#intro-text { font-size: clamp(16px, 3vw, 28px); font-weight: 900; letter-spacing: 2px; line-height: 1.4; }
+/* η οθόνη «κρασάρει»: τρέμει και αλλάζει χρώματα */
+body.glitch canvas { animation: crash 0.25s steps(3) infinite; }
+@keyframes crash {
+  0% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+  33% { transform: translate(-8px, 3px) skewX(4deg); filter: hue-rotate(120deg) saturate(3); }
+  66% { transform: translate(6px, -4px); filter: hue-rotate(240deg) invert(0.15); }
+  100% { transform: translate(0, 0); filter: none; }
+}
+
 #loading {
   position: fixed;
   left: 0;
@@ -278,6 +359,15 @@ body.touch #webcam-box { width: 160px; height: 120px; top: 80px; bottom: auto; r
   font-size: 14px;
   padding: 10px 20px;
 }
+#mute-toggle {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  z-index: 5;
+  font-size: 16px;
+  padding: 8px 14px;
+}
+#hud:not(.hidden) ~ #mute-toggle { top: 70px; left: auto; right: 24px; opacity: 0.6; }
 #hand-toggle.off { color: var(--red); border-color: var(--red); box-shadow: 0 0 20px var(--red); }
 #hud:not(.hidden) ~ #hand-toggle { display: none; } /* μόνο στις οθόνες, όχι την ώρα που παίζεις */
 
@@ -304,7 +394,7 @@ body.touch #webcam-box { width: 160px; height: 120px; top: 80px; bottom: auto; r
 
 .title {
   margin: 0;
-  font-size: clamp(30px, 10vw, 120px);
+  font-size: clamp(30px, 8vw, 120px);
   font-weight: 900;
   letter-spacing: 8px;
   text-shadow: 0 0 20px var(--cyan), 0 0 60px var(--cyan);

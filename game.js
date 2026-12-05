@@ -9,6 +9,12 @@ import { touch, isTouchDevice, setupTouchControls, syncTouchButtons } from "./to
 import { createBossFight } from "./boss.js";
 import { createAbilities } from "./abilities.js";
 import { shatterScreen } from "./shatter.js";
+import { createSleigh, createGift } from "./models.js";
+import { createEffects } from "./effects.js";
+import { createPowerupStar, createPowerups, createCombo, POWERUP_NAMES } from "./powerups.js";
+import { playIntro } from "./intro.js";
+import { WORLDS, applyWorld, worldIndexAt, glitchCube } from "./worlds.js";
+import { unlockAudio, setMusic, play, setLaserSound, toggleMute, isMuted } from "./audio.js";
 
 // =====================================================
 // ΡΥΘΜΙΣΕΙΣ — άλλαξέ τες για να αλλάξεις το παιχνίδι
@@ -26,6 +32,11 @@ const START_LIVES = 3;
 const HIT_DISTANCE = 1.4;    // πόσο κοντά = σύγκρουση
 const GIFT_CHANCE = 0.3;     // 30% των αντικειμένων είναι δώρα
 const GIFT_POINTS = 500;
+const POWERUP_CHANCE = 0.06; // 6% των αντικειμένων είναι χρυσά αστέρια
+const MAX_LIVES = 5;
+const RAPID_FIRE_SCALE = 0.35; // RAPID FIRE: βολή κάθε 0.3 × 0.35 ≈ 0.1 δευτερόλεπτα
+const TRIPLE_SPREAD = 9;       // TRIPLE SHOT: πόσο ανοίγουν στα πλάγια οι χιονόμπαλες
+const MAGNET_PULL = 4;         // MAGNET: πόσο γρήγορα έρχονται τα δώρα σε σένα
 const STAR_COUNT = 600;
 const SNOWBALL_SPEED = 140;  // πόσο γρήγορα φεύγουν οι χιονόμπαλες
 const HEAD_LOOK_X = 18;      // πόσο πλάγια κοιτάει η κάμερα με το κεφάλι
@@ -96,6 +107,7 @@ for (let i = 0; i < RING_COUNT; i++) {
 // Γραμμές κατά μήκος του τούνελ
 const TUNNEL_LENGTH = RING_COUNT * RING_SPACING;
 const LINE_COUNT = 16;
+const lines = [];
 for (let i = 0; i < LINE_COUNT; i++) {
   const angle = (i / LINE_COUNT) * Math.PI * 2;
   const line = new THREE.Mesh(
@@ -104,6 +116,7 @@ for (let i = 0; i < LINE_COUNT; i++) {
   );
   line.position.set(Math.cos(angle) * TUNNEL_RADIUS, Math.sin(angle) * TUNNEL_RADIUS, -TUNNEL_LENGTH / 2 + 10);
   scene.add(line);
+  lines.push(line);
 }
 
 // Αστέρια/δεδομένα που περνάνε δίπλα σου σαν ριπές
@@ -123,86 +136,26 @@ scene.add(stars);
 // =====================================================
 // ΤΟ ΕΛΚΗΘΡΟ ΤΟΥ ΒΑΣΙΛΗ
 // =====================================================
-function createSleigh() {
-  const sleigh = new THREE.Group();
-  const red = new THREE.MeshStandardMaterial({ color: 0xd50000, emissive: 0x400000, metalness: 0.4, roughness: 0.3 });
-  const gold = new THREE.MeshBasicMaterial({ color: 0xffc400 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xffcc99 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x333333 });
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.4), red);
-  body.position.y = 0.3;
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.4), red);
-  back.position.set(0, 0.8, 1.0);
-  sleigh.add(body, back);
-
-  [-0.75, 0.75].forEach((x) => {
-    const runner = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.2), gold);
-    runner.position.set(x, -0.15, -0.2);
-    sleigh.add(runner);
-  });
-
-  // Ο Βασίλης
-  const santa = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.8, 16), red);
-  santa.position.set(0, 1.0, 0.3);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), skin);
-  head.position.set(0, 1.65, 0.3);
-  const beard = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), white);
-  beard.position.set(0, 1.5, 0.05);
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 16), red);
-  hat.position.set(0, 2.1, 0.3);
-  const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), white);
-  pompom.position.set(0, 2.42, 0.3);
-  sleigh.add(santa, head, beard, hat, pompom);
-
-  // Μοτέρ πίσω που λάμπει
-  const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.25, 0.3, 16), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
-  engine.rotation.x = Math.PI / 2;
-  engine.position.set(0, 0.35, 1.35);
-  sleigh.add(engine);
-
-  return sleigh;
-}
-
 const player = createSleigh();
 scene.add(player);
 const target = new THREE.Vector2(0, 0); // πού θέλει να πάει το έλκηθρο
 
 // =====================================================
-// ΕΜΠΟΔΙΑ (GLITCH) ΚΑΙ ΔΩΡΑ
+// ΕΜΠΟΔΙΑ ΚΑΙ ΔΩΡΑ (τα εμπόδια αλλάζουν ανά κόσμο — δες worlds.js)
 // =====================================================
-const GLITCH_COLORS = [0xff1744, 0xff00ff, 0x7c4dff];
-const edgeMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
-
-function createGlitch() {
-  const size = 1 + Math.random() * 1.4;
-  const geometry = new THREE.BoxGeometry(size, size, size);
-  const color = GLITCH_COLORS[Math.floor(Math.random() * GLITCH_COLORS.length)];
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }));
-  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry), edgeMaterial));
-  return mesh;
-}
-
-function createGift() {
-  const gift = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x00c853, emissive: 0x00c853, emissiveIntensity: 0.6 }));
-  const ribbonMaterial = new THREE.MeshBasicMaterial({ color: 0xffd600 });
-  const ribbon1 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 0.2), ribbonMaterial);
-  const ribbon2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.05, 1.05), ribbonMaterial);
-  gift.add(box, ribbon1, ribbon2);
-  return gift;
-}
 
 let objects = []; // { mesh, isGift }
 
 function spawnObject() {
-  const isGift = Math.random() < GIFT_CHANCE;
-  const mesh = isGift ? createGift() : createGlitch();
+  const roll = Math.random();
+  const isPowerup = roll < POWERUP_CHANCE;
+  const isGift = isPowerup || roll < POWERUP_CHANCE + GIFT_CHANCE; // δώρα και αστέρια δεν σε χτυπάνε
+  const mesh = isPowerup ? createPowerupStar() : isGift ? createGift() : WORLDS[worldIndex].obstacle();
   const angle = Math.random() * Math.PI * 2;
   const r = Math.random() * PLAYER_LIMIT;
   mesh.position.set(Math.cos(angle) * r, Math.sin(angle) * r, SPAWN_Z);
   scene.add(mesh);
-  objects.push({ mesh, isGift });
+  objects.push({ mesh, isGift, isPowerup });
 }
 
 function removeObject(obj) {
@@ -210,43 +163,15 @@ function removeObject(obj) {
   objects = objects.filter((o) => o !== obj);
 }
 
-// =====================================================
-// ΕΚΡΗΞΕΙΣ (ΣΩΜΑΤΙΔΙΑ)
-// =====================================================
-const particleGeometry = new THREE.BoxGeometry(0.15, 0.15, 0.15);
-let particles = []; // { mesh, velocity, life }
-
-function explode(position, color, count) {
-  const material = new THREE.MeshBasicMaterial({ color });
-  for (let i = 0; i < count; i++) {
-    const mesh = new THREE.Mesh(particleGeometry, material);
-    mesh.position.copy(position);
-    const velocity = new THREE.Vector3(
-      (Math.random() - 0.5) * 20,
-      (Math.random() - 0.5) * 20,
-      (Math.random() - 0.5) * 20
-    );
-    scene.add(mesh);
-    particles.push({ mesh, velocity, life: 0.8 });
-  }
-}
-
-function updateParticles(dt) {
-  particles.forEach((p) => {
-    p.life -= dt;
-    p.mesh.position.addScaledVector(p.velocity, dt);
-    p.mesh.scale.setScalar(Math.max(p.life / 0.8, 0.01));
-  });
-  particles.filter((p) => p.life <= 0).forEach((p) => scene.remove(p.mesh));
-  particles = particles.filter((p) => p.life > 0);
-}
+// Εκρήξεις (σωματίδια) — δες effects.js
+const { explode, updateParticles } = createEffects(scene);
 
 // =====================================================
 // BOSS
 // =====================================================
 // Ο boss ρίχνει ένα glitch προς ένα σημείο
 function shootAt(from, to, shotSpeed = BOSS_SHOT_SPEED) {
-  const mesh = createGlitch();
+  const mesh = glitchCube();
   mesh.position.copy(from);
   const velocity = to.clone().sub(from).normalize().multiplyScalar(shotSpeed);
   scene.add(mesh);
@@ -304,16 +229,24 @@ let lastAction = "none";
 
 function fire() {
   if (fireTimer > 0) return;
-  fireTimer = FIRE_COOLDOWN;
-  const ball = new THREE.Mesh(snowballGeometry, snowballMaterial);
-  ball.position.set(player.position.x, player.position.y + 0.8, player.position.z - 1.5);
-  scene.add(ball);
-  snowballs.push(ball);
+  fireTimer = FIRE_COOLDOWN * (powerups.has("rapid") ? RAPID_FIRE_SCALE : 1);
+  const spreads = powerups.has("triple") ? [-TRIPLE_SPREAD, 0, TRIPLE_SPREAD] : [0];
+  spreads.forEach((sideways) => {
+    const ball = new THREE.Mesh(snowballGeometry, snowballMaterial);
+    ball.position.set(player.position.x, player.position.y + 0.8, player.position.z - 1.5);
+    ball.userData.sideways = sideways;
+    scene.add(ball);
+    snowballs.push(ball);
+  });
+  play("shoot");
 }
 
 function updateSnowballs(dt) {
   fireTimer -= dt;
-  snowballs.forEach((ball) => { ball.position.z -= SNOWBALL_SPEED * dt; });
+  snowballs.forEach((ball) => {
+    ball.position.z -= SNOWBALL_SPEED * dt;
+    ball.position.x += ball.userData.sideways * dt;
+  });
 
   snowballs.forEach((ball) => {
     const bossPoints = bossFight.hitTest(ball.position);
@@ -324,8 +257,9 @@ function updateSnowballs(dt) {
     }
     const hit = objects.find((o) => !o.isGift && o.mesh.position.distanceTo(ball.position) < 1.6);
     if (!hit) return;
-    score += GLITCH_POINTS;
+    score += GLITCH_POINTS * combo.hit();
     explode(hit.mesh.position, 0x00e5ff, 35);
+    play("smash");
     removeObject(hit);
     ball.userData.used = true;
   });
@@ -337,13 +271,15 @@ function updateSnowballs(dt) {
 // Λέιζερ: καίει ό,τι glitch βρει μπροστά του και τον boss
 function updateLaser(dt, wantsLaser) {
   abilities.update(dt, wantsLaser);
+  setLaserSound(abilities.isLaserOn());
   if (!abilities.isLaserOn()) return;
   score += bossFight.applyLaser(dt, abilities.laserHits);
   objects
     .filter((o) => !o.isGift && abilities.laserHits(o.mesh.position, 0.6))
     .forEach((o) => {
-      score += LASER_POINTS;
+      score += LASER_POINTS * combo.hit();
       explode(o.mesh.position, 0xffd600, 20);
+      play("smash");
       removeObject(o);
     });
 }
@@ -354,12 +290,14 @@ function updateLaser(dt, wantsLaser) {
 const keys = {};
 addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === "m") showMute(toggleMute());
   if (state !== "playing") return;
-  if (e.key.toLowerCase() === "q") abilities.tryShield();
+  if (e.key.toLowerCase() === "q") goShield();
   if (e.key.toLowerCase() === "r") goGhost();
 });
 addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
-addEventListener("mousemove", (e) => {
+addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse") return; // στο κινητό ένα άγγιγμα ΔΕΝ πρέπει να «τηλεμεταφέρει» το έλκηθρο
   target.x = ((e.clientX / innerWidth) * 2 - 1) * PLAYER_LIMIT;
   target.y = -((e.clientY / innerHeight) * 2 - 1) * PLAYER_LIMIT;
 });
@@ -391,6 +329,29 @@ let lives = START_LIVES;
 let spawnTimer = 0;
 let shake = 0;
 let playTime = 0; // δευτερόλεπτα από την αρχή του γύρου
+const powerups = createPowerups({
+  box: document.getElementById("powerup"),
+  name: document.getElementById("powerup-name"),
+  bar: document.getElementById("powerup-bar"),
+});
+const combo = createCombo(document.getElementById("combo"));
+let worldIndex = 0;
+
+// Μεγάλος τίτλος στη μέση (π.χ. «WORLD 2 — ICE CAVE»)
+const banner = document.getElementById("banner");
+let bannerTimer = null;
+function showBanner(text) {
+  banner.textContent = text;
+  banner.classList.remove("hidden");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => banner.classList.add("hidden"), 2200);
+}
+
+function enterWorld(index) {
+  worldIndex = index;
+  applyWorld(WORLDS[index], { scene, rings, lines, stars });
+  showBanner(`WORLD ${index + 1} — ${WORLDS[index].name}`);
+}
 
 const hud = document.getElementById("hud");
 const menu = document.getElementById("menu");
@@ -447,18 +408,56 @@ handToggle.addEventListener("click", () => {
   showHandMode();
 });
 showHandMode();
-setupTouchControls({ onShield: () => abilities.tryShield(), onGhost: goGhost });
+setupTouchControls({ onShield: goShield, onGhost: goGhost });
+
+// ---------- Ήχος ----------
+const muteToggle = document.getElementById("mute-toggle");
+function showMute(muted) {
+  muteToggle.textContent = muted ? "🔇" : "🔊";
+}
+showMute(isMuted());
+muteToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
+  showMute(toggleMute());
+});
+// Ο browser αφήνει ήχο μόνο μετά το πρώτο κλικ / άγγιγμα / πλήκτρο
+function firstGesture() {
+  unlockAudio();
+  if (state === "menu") setMusic("menu");
+}
+addEventListener("pointerdown", firstGesture, { once: true });
+addEventListener("keydown", firstGesture, { once: true });
 
 // Πρώτα ετοιμάζεται η κάμερα, ΜΕΤΑ ξεκινάει το παιχνίδι — για να μη χάσεις ζωές όσο φορτώνει
 const loading = document.getElementById("loading");
 let launching = false;
 
-async function launch() {
+const WARP_EXTRA_SPEED = 250;
+const WARP_EXTRA_BLOOM = 1.5;
+
+// withIntro: μόνο από το κόκκινο κουμπί (όχι στο REBOOT / PLAY AGAIN)
+async function launch(withIntro) {
   if (launching) return;
   launching = true;
+  unlockAudio();
+  play("button");
+  const cameraReady = startTracking(); // η κάμερα φορτώνει ΟΣΟ παίζει η εισαγωγή
+  if (withIntro) {
+    menu.classList.add("hidden");
+    document.body.classList.add("cutscene");
+    setMusic("off");
+    await playIntro({
+      onWarp: (progress) => {
+        speed = MENU_SPEED + progress * progress * WARP_EXTRA_SPEED;
+        bloom.strength = 0.7 + progress * WARP_EXTRA_BLOOM;
+        shake = progress * 0.3;
+      },
+    });
+    document.body.classList.remove("cutscene");
+  }
   if (handMode) {
     loading.classList.remove("hidden");
-    await startTracking();
+    await cameraReady;
     loading.classList.add("hidden");
   }
   launching = false;
@@ -472,6 +471,9 @@ function startGame() {
   snowballs = [];
   bossFight.reset();
   abilities.reset();
+  enterWorld(0);
+  powerups.reset();
+  combo.reset();
   setTunnelStage(1);
   player.visible = true;
   playTime = 0;
@@ -487,11 +489,14 @@ function startGame() {
   hud.classList.remove("hidden");
   flashScreen("boot");
   shake = 0.6;
+  setMusic("game");
 }
 
 function winGame() {
   state = "won";
   abilities.reset();
+  setMusic("menu");
+  play("victory");
   score += WIN_BONUS;
   document.getElementById("victory-score").textContent = Math.floor(score);
   hud.classList.add("hidden");
@@ -502,6 +507,10 @@ function winGame() {
 function endGame() {
   state = "over";
   bossFight.reset();
+  setLaserSound(false);
+  setMusic("menu");
+  play("explosion");
+  play("gameover");
   explode(player.position, 0xff1744, 80);
   player.visible = false;
   document.getElementById("final-score").textContent = Math.floor(score);
@@ -509,15 +518,21 @@ function endGame() {
   gameOver.classList.remove("hidden");
 }
 
-document.getElementById("start-button").addEventListener("click", launch);
-document.getElementById("restart-button").addEventListener("click", launch);
-document.getElementById("victory-button").addEventListener("click", launch);
+document.getElementById("start-button").addEventListener("click", () => launch(true));
+document.getElementById("restart-button").addEventListener("click", () => launch(false));
+document.getElementById("victory-button").addEventListener("click", () => launch(false));
 
 // =====================================================
 // ΣΥΓΚΡΟΥΣΕΙΣ
 // =====================================================
 function goGhost() {
-  if (abilities.tryGhost()) bossFight.lostPlayer();
+  if (!abilities.tryGhost()) return;
+  bossFight.lostPlayer();
+  play("ghost");
+}
+
+function goShield() {
+  if (abilities.tryShield()) play("shield");
 }
 
 // Χτύπημα στο έλκηθρο. Αν έχει ασπίδα, δεν παθαίνει τίποτα. Αν είναι αόρατο, περνάει από μέσα του.
@@ -525,13 +540,24 @@ function hurtPlayer() {
   if (state !== "playing" || abilities.isGhost()) return;
   if (abilities.isShielded()) {
     explode(player.position, 0x00e676, 25);
+    play("smash");
     return;
   }
   lives -= 1;
+  combo.reset();
+  play("hit");
   shake = 0.5;
   flashScreen("hit");
   explode(player.position, 0xff1744, 40);
   if (lives <= 0) endGame();
+}
+
+function collectPowerup(position) {
+  const kind = powerups.activate();
+  if (kind === "life") lives = Math.min(lives + 1, MAX_LIVES);
+  showBanner(`⭐ ${POWERUP_NAMES[kind]} ⭐`);
+  explode(position, 0xffd600, 60);
+  play("powerup");
 }
 
 function checkCollisions() {
@@ -539,9 +565,12 @@ function checkCollisions() {
     const distance = obj.mesh.position.distanceTo(player.position);
     if (distance > HIT_DISTANCE) return;
 
-    if (obj.isGift) {
-      score += GIFT_POINTS;
+    if (obj.isPowerup) {
+      collectPowerup(obj.mesh.position);
+    } else if (obj.isGift) {
+      score += GIFT_POINTS * combo.hit();
       explode(obj.mesh.position, 0xffd600, 30);
+      play("gift");
     } else {
       hurtPlayer();
     }
@@ -558,6 +587,9 @@ let shatterPending = false;
 
 function startFinale() {
   state = "finale";
+  setLaserSound(false);
+  setMusic("off");
+  play("explosion");
   timeScale = SLOWMO_SCALE;
   slowmoTimer = SLOWMO_TIME;
   shake = 1.5;
@@ -571,6 +603,7 @@ function shatterIfPending() {
   shatterPending = false;
   state = "shattering"; // περιμένουμε να εμφανιστούν τα κομμάτια
   timeScale = 1;
+  play("shatter");
   shatterScreen(renderer.domElement, winGame); // η νίκη εμφανίζεται πίσω από τα κομμάτια
 }
 
@@ -604,6 +637,12 @@ function updateObjects(dt) {
     } else {
       obj.mesh.position.z += speed * dt;
     }
+    if (obj.isGift && powerups.has("magnet")) {
+      // MAGNET: τα δώρα «τραβιούνται» προς το έλκηθρο
+      const pull = Math.min(MAGNET_PULL * dt, 1);
+      obj.mesh.position.x += (player.position.x - obj.mesh.position.x) * pull;
+      obj.mesh.position.y += (player.position.y - obj.mesh.position.y) * pull;
+    }
     obj.mesh.rotation.x += dt * 1.5;
     obj.mesh.rotation.y += dt * 2;
     if (!obj.isGift) {
@@ -635,7 +674,7 @@ function readControls(dt) {
   if (hand.steering) target.set(hand.x * PLAYER_LIMIT, hand.y * PLAYER_LIMIT);
   // αριστερό χέρι: ✊ γροθιά → ασπίδα, ✊✊ δύο γροθιές → αόρατος (μία φορά κάθε φορά)
   const changed = hand.action !== lastAction;
-  if (changed && hand.action === "shield") abilities.tryShield();
+  if (changed && hand.action === "shield") goShield();
   if (changed && hand.action === "invisible") goGhost();
   lastAction = hand.action;
   document.querySelectorAll(".ability").forEach((el) => {
@@ -686,7 +725,18 @@ function loop() {
     speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);
     score += speed * dt;
     playTime += dt;
-    if (playTime > BOSS_AT_SECONDS && !bossFight.hasStarted()) bossFight.start();
+    const nextWorld = worldIndexAt(playTime, BOSS_AT_SECONDS);
+    if (nextWorld !== worldIndex && !bossFight.hasStarted()) {
+      enterWorld(nextWorld);
+      flashScreen("boot");
+      play("powerup");
+    }
+    if (playTime > BOSS_AT_SECONDS && !bossFight.hasStarted()) {
+      applyWorld(WORLDS[0], { scene, rings, lines, stars }); // ο boss ζει στο CYBER GRID
+      bossFight.start();
+      setMusic("boss");
+      play("boss");
+    }
     bossFight.update(dt, player.position, !abilities.isGhost());
     const wantsLaser = readControls(dt);
     updatePlayer(dt);
@@ -694,6 +744,8 @@ function loop() {
     updateObjects(dt);
     updateSnowballs(dt);
     checkCollisions();
+    powerups.update(dt);
+    combo.update(dt);
     updateHud();
     syncTouchButtons();
   } else if (state === "finale") {
